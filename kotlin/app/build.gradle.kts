@@ -12,7 +12,7 @@ android {
         applicationId = "org.bibledit.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 191
+        versionCode = 192
         versionName = "5.1.061"
 
         ndk {
