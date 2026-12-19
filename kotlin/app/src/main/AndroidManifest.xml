@@ -45,19 +45,18 @@
             android:resizeableActivity="true"
             android:windowSoftInputMode="adjustResize"
             >
-
             <!-- Initial freeform window size on Chrome OS and large screens. -->
             <layout
                 android:defaultWidth="1000dp"
                 android:defaultHeight="700dp"
                 android:minWidth="400dp"
                 android:minHeight="300dp" />
-
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <receiver android:name=".QuitReceiver" android:exported="false" />
     </application>
 
 </manifest>

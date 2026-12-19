@@ -2,15 +2,17 @@ package org.bibledit.android
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlarmManager
 import android.app.DownloadManager
+import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
-import android.os.Handler
-import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.ActionMode
 import android.view.Menu
@@ -63,10 +65,14 @@ class MainActivity : AppCompatActivity() {
 
     var previousSyncState: String? = null
 
-    private val timersHandler = Handler(Looper.getMainLooper())
+    // Support for app quitting itself if in background for an hour.
+    var quitRequested = false
+    private val backgroundQuitDelayMs = 60L * 60L * 1000L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        instance = this
 
         setContentView(R.layout.splash_screen)
         displayingSplashScreen = true
@@ -139,6 +145,7 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         StartLibrary()
         startTimer()
+        cancelQuit()
     }
 
 
@@ -147,6 +154,7 @@ class MainActivity : AppCompatActivity() {
         super.onRestart()
         StartLibrary()
         startTimer()
+        cancelQuit()
     }
 
 
@@ -155,6 +163,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         StartLibrary()
         startTimer()
+        cancelQuit()
     }
 
 
@@ -165,6 +174,7 @@ class MainActivity : AppCompatActivity() {
         // https://github.com/bibledit/cloud/issues/1148
         // StopLibrary()
         stopTimer()
+        scheduleQuit()
     }
 
 
@@ -175,6 +185,7 @@ class MainActivity : AppCompatActivity() {
         // https://github.com/bibledit/cloud/issues/1148
         // StopLibrary()
         stopTimer()
+        scheduleQuit()
     }
 
 
@@ -185,6 +196,10 @@ class MainActivity : AppCompatActivity() {
         stopTimer()
         // Crashes: while (IsRunning ()) {};
         ShutdownLibrary()
+        if (instance === this) instance = null
+        if (quitRequested) {
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }
     }
 
 
@@ -226,6 +241,7 @@ class MainActivity : AppCompatActivity() {
 
 
     companion object {
+        @Volatile var instance: MainActivity? = null
         // Load the native Bibledit library on application startup.
         // The library has already been unpacked into
         // /data/data/org.bibledit.android
@@ -709,6 +725,27 @@ class MainActivity : AppCompatActivity() {
             WindowInsetsCompat.CONSUMED
         }
         ViewCompat.requestApplyInsets(root)
+    }
+
+    private fun quitPendingIntent(): PendingIntent =
+        PendingIntent.getBroadcast(
+            this, 0,
+            Intent(this, QuitReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+    private fun scheduleQuit() {
+        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        alarmManager.setAndAllowWhileIdle(
+            AlarmManager.ELAPSED_REALTIME_WAKEUP,
+            SystemClock.elapsedRealtime() + backgroundQuitDelayMs,
+            quitPendingIntent()
+        )
+    }
+
+    private fun cancelQuit() {
+        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        alarmManager.cancel(quitPendingIntent())
     }
 
 }
