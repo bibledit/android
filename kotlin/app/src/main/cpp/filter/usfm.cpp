@@ -17,22 +17,27 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
 
-#include <filter/usfm.h>
-#include <filter/string.h>
-#include <filter/url.h>
-#include <filter/diff.h>
+#include <algorithm>
+#include <list>
+#include <ostream>
+#include <pugixml/include.h>
+#include <ranges>
+#include <stdlib.h>
+#include <utility>
+#include <bb/logic.h>
+#include <database/bibles.h>
 #include <database/books.h>
-#include <database/styles.h>
 #include <database/logs.h>
-#include <database/config/bible.h>
+#include <database/styles.h>
+#include <database/config/user.h>
+#include <filter/diff.h>
+#include <filter/string.h>
+#include <filter/string.hpp>
+#include <filter/usfm.h>
+#include <locale/translate.h>
+#include <session/logic.h>
 #include <styles/logic.h>
 #include <webserver/request.h>
-#include <bb/logic.h>
-#include <locale/translate.h>
-#include <developer/logic.h>
-
-#include <database/bibles.h>
-#include <pugixml/include.h>
 
 
 namespace filter::usfm {
@@ -675,9 +680,9 @@ std::string save_is_safe (Webserver_Request& webserver_request,
   // Allowed percentage difference.
   int allowed_percentage = 0;
   if (chapter)
-    allowed_percentage = webserver_request.database_config_user ()->get_editing_allowed_difference_chapter ();
+    allowed_percentage = webserver_request.database_config_user()->get_editing_allowed_difference_chapter ();
   else
-    allowed_percentage = webserver_request.database_config_user ()->get_editing_allowed_difference_verse ();
+    allowed_percentage = webserver_request.database_config_user()->get_editing_allowed_difference_verse ();
 
   // When the verse editor has an empty verse, it should allow for 100% change.
   // Same for the chapter editor, if it has empty verses, allow for a 100% change.
@@ -765,7 +770,7 @@ std::string safely_store_chapter (Webserver_Request& webserver_request,
   if (!message.empty ()) return message;
 
   // Record the change in the journal.
-  const std::string& user = webserver_request.session_logic ()->get_username ();
+  const std::string& user = webserver_request.session_logic()->get_username();
   bible_logic::log_change (bible, book, chapter, usfm, user, translate ("Saving chapter"), false);
   
   // Safety checks have passed: Save chapter.
@@ -890,7 +895,7 @@ std::string safely_store_verse (Webserver_Request& webserver_request,
   }
 
   // Record the change in the journal.
-  const std::string& user = webserver_request.session_logic ()->get_username ();
+  const std::string& user = webserver_request.session_logic()->get_username();
   bible_logic::log_change (bible, book, chapter, chapter_usfm, user, translate ("Saving verse"), false);
   
   // Safety checks have passed: Save chapter.

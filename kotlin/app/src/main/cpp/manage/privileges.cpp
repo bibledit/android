@@ -17,20 +17,19 @@
  */
 
 
-#include <manage/privileges.h>
-#include <assets/view.h>
-#include <assets/page.h>
-#include <assets/header.h>
-#include <filter/roles.h>
-#include <filter/url.h>
-#include <filter/string.h>
-#include <filter/css.h>
-#include <webserver/request.h>
-#include <locale/translate.h>
-#include <database/privileges.h>
+#include <map>
+#include <string>
 #include <access/logic.h>
-#include <menu/logic.h>
-#include <manage/users.h>
+#include <assets/header.h>
+#include <assets/page.h>
+#include <assets/view.h>
+#include <database/privileges.h>
+#include <database/config/user.h>
+#include <filter/roles.h>
+#include <filter/string.h>
+#include <locale/translate.h>
+#include <manage/privileges.h>
+#include <webserver/request.h>
 
 
 std::string manage_privileges_url ()
@@ -108,7 +107,7 @@ std::string manage_privileges (Webserver_Request& webserver_request)
   
   // Privilege to delete Consultation Notes.
   if (checkbox == "deletenotes") {
-    webserver_request.database_config_user ()->set_privilege_delete_consultation_notes_for_user (user, checked);
+    webserver_request.database_config_user()->set_privilege_delete_consultation_notes_for_user (user, checked);
   }
   state = DatabasePrivileges::get_feature (user, PRIVILEGE_CREATE_COMMENT_NOTES);
   if (level >= access_logic::delete_consultation_notes_role ()) {
@@ -120,7 +119,7 @@ std::string manage_privileges (Webserver_Request& webserver_request)
   
   // Privilege to use advanced mode.
   if (checkbox == "useadvancedmode") {
-    webserver_request.database_config_user ()->set_privilege_use_advanced_mode_for_user (user, checked);
+    webserver_request.database_config_user()->set_privilege_use_advanced_mode_for_user (user, checked);
   }
   if (level >= access_logic::use_advanced_mode_role ()) {
     view.set_variable ("useadvancedmodedisabled", filter::string::get_disabled (true));
@@ -131,7 +130,7 @@ std::string manage_privileges (Webserver_Request& webserver_request)
   
   // Privilege to be able to edit and set stylesheets.
   if (checkbox == "editstylesheets") {
-    webserver_request.database_config_user ()->set_privilege_set_stylesheets_for_user (user, checked);
+    webserver_request.database_config_user()->set_privilege_set_stylesheets_for_user (user, checked);
   }
   if (level >= access_logic::set_stylesheets_role ()) {
     view.set_variable ("editstylesheetsdisabled", filter::string::get_disabled (true));

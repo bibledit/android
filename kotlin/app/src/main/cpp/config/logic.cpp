@@ -17,6 +17,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
 
+#include <session/logic.h>
+
 #include <filter/string.h>
 #include <filter/url.h>
 #include <filter/date.h>
@@ -124,7 +126,7 @@ std::string admin_email ()
 // Returns whether the interface is supposed to be in basic mode.
 bool basic_mode (Webserver_Request& webserver_request)
 {
-  const bool basic_mode {webserver_request.database_config_user ()->get_basic_interface_mode ()};
+  const bool basic_mode {webserver_request.database_config_user()->get_basic_interface_mode ()};
   return basic_mode;
 }
 
@@ -178,24 +180,14 @@ std::string manual_user_facing_url ()
 
 
 // Returns the path to the secure server's private key.
-std::string server_key_path (const bool force)
+std::string privkey_pem_path(const bool force)
 {
-  // Try the correct config file first.
-  const std::string path = filter_url_create_root_path ({config::logic::config_folder (), "privkey.pem"});
-  if (force || file_or_dir_exists (path)) return path;
-  // Nothing found.
-  return std::string();
-}
-
-
-// Returns the path to the secure server's public certificate.
-std::string server_certificate_path (const bool force)
-{
-  // Try the correct config file first.
-  const std::string path = filter_url_create_root_path ({config::logic::config_folder (), "cert.pem"});
-  if (force || file_or_dir_exists (path)) return path;
-  // Nothing found.
-  return std::string();
+    // Try the correct config file first.
+    if (std::string path = filter_url_create_root_path({config_folder(), "privkey.pem"});
+        force or file_or_dir_exists(path))
+        return path;
+    // Nothing found.
+    return {};
 }
 
 
@@ -204,13 +196,15 @@ std::string server_certificate_path (const bool force)
 // At the top of the file will be the intermediate authority that issued the server certificate.
 // Next can be more intermediate authorities.
 // At the bottom of the file should be the trusted root certificate.
-std::string authorities_certificates_path (const bool force)
+// See also https://github.com/bibledit/cloud/issues/235
+std::string fullchain_pem_path(const bool force)
 {
-  // Try the correct config file first.
-  const std::string path = filter_url_create_root_path ({config::logic::config_folder (), "chain.pem"});
-  if (force || file_or_dir_exists (path)) return path;
-  // Nothing found.
-  return std::string();
+    // Try the correct config file first.
+    if (std::string path = filter_url_create_root_path ({config_folder (), "fullchain.pem"});
+        force or file_or_dir_exists (path))
+        return path;
+    // Nothing found.
+    return {};
 }
 
 
@@ -232,8 +226,8 @@ void swipe_enabled (Webserver_Request& webserver_request, std::string& script)
 {
   bool swipe_operations {false};
   std::string true_false {"false"};
-  if (webserver_request.session_logic ()->get_touch_enabled ()) {
-    if (webserver_request.database_config_user ()->get_swipe_actions_available ()) {
+  if (webserver_request.session_logic()->get_touch_enabled ()) {
+    if (webserver_request.database_config_user()->get_swipe_actions_available ()) {
       true_false = "true";
       swipe_operations = true;
     }

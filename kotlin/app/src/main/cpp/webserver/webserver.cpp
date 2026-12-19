@@ -16,7 +16,7 @@ along with this program; if not, write to the Free Software
 Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
-
+#include <config.h>
 #include <bootstrap/bootstrap.h>
 #include <config/globals.h>
 #include <database/logs.h>
@@ -25,77 +25,50 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 #include <webserver/http.h>
 #include <webserver/request.h>
 #include <webserver/webserver.h>
-#pragma GCC diagnostic push
-#pragma clang diagnostic ignored "-Wc99-extensions"
-#pragma clang diagnostic ignored "-Wzero-as-null-pointer-constant"
-#pragma clang diagnostic ignored "-Wold-style-cast"
-#pragma clang diagnostic ignored "-Wswitch-enum"
-#include <mbedtls/platform.h>
-#include <mbedtls/version.h>
-#include "assets/page.h"
-#include "mbedtls/ctr_drbg.h"
-#include "mbedtls/debug.h"
-#include "mbedtls/entropy.h"
-#include "mbedtls/error.h"
-#include "mbedtls/net_sockets.h"
-#include "mbedtls/ssl.h"
-#include "mbedtls/ssl_cache.h"
-#include "mbedtls/x509.h"
-#pragma GCC diagnostic pop
 #ifdef HAVE_WINDOWS
 #include <io.h>
 #endif
+#ifdef HAVE_CLOUD
+#include <microhttpd.h>
+#include <openssl/pem.h>
+#include <openssl/x509.h>
+#include <openssl/x509_vfy.h>
+#include <openssl/err.h>
+#include <openssl/bio.h>
+#include <openssl/evp.h>
+#include <openssl/types.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#endif
+#include <stdint.h>
+#include <memory>
+#include <fcntl.h>
+#include <sys/stat.h>
+#ifndef HAVE_WINDOWS
+#include <unistd.h>
+#endif
+#include <chrono>
+#include <errno.h>
+#include <algorithm>
+#include <atomic>
+#include <condition_variable>
+#include <cstring>
+#include <exception>
+#include <functional>
+#include <iostream>
+#include <map>
+#include <mutex>
+#include <queue>
+#include <string>
+#include <utility>
+#include <vector>
+#include <config/logic.h>
 
 
-// Static check on required definitions, taken from the ssl_server.c example.
-#ifndef MBEDTLS_BIGNUM_C
-static_assert (false, "MBEDTLS_BIGNUM_C should be defined");
-#endif
-#ifndef MBEDTLS_PEM_PARSE_C
-static_assert (false, "MBEDTLS_PEM_PARSE_C should be defined");
-#endif
-#ifndef MBEDTLS_ENTROPY_C
-static_assert (false, "MBEDTLS_ENTROPY_C should be defined");
-#endif
-#ifndef MBEDTLS_SSL_TLS_C
-static_assert (false, "MBEDTLS_SSL_TLS_C should be defined");
-#endif
-#ifndef MBEDTLS_SSL_CLI_C
-static_assert (false, "MBEDTLS_SSL_CLI_C should be defined");
-#endif
-#ifndef MBEDTLS_SSL_SRV_C
-static_assert (false, "MBEDTLS_SSL_SRV_C should be defined");
-#endif
-#ifndef MBEDTLS_NET_C
-static_assert (false, "MBEDTLS_NET_C should be defined");
-#endif
-#ifndef MBEDTLS_RSA_C
-static_assert (false, "MBEDTLS_RSA_C should be defined");
-#endif
-#ifndef MBEDTLS_PEM_PARSE_C
-static_assert (false, "MBEDTLS_PEM_PARSE_C should be defined");
-#endif
-#ifndef MBEDTLS_CTR_DRBG_C
-static_assert (false, "MBEDTLS_CTR_DRBG_C should be defined");
-#endif
-#ifndef MBEDTLS_X509_CRT_PARSE_C
-static_assert (false, "MBEDTLS_X509_CRT_PARSE_C should be defined");
-#endif
-#ifndef MBEDTLS_FS_IO
-static_assert (false, "MBEDTLS_FS_IO should be defined");
-#endif
-//#ifndef MBEDTLS_USE_PSA_CRYPTO
-//static_assert (false, "MBEDTLS_USE_PSA_CRYPTO should be defined");
-//#endif
-#ifdef MBEDTLS_X509_REMOVE_INFO
-static_assert (false, "MBEDTLS_X509_REMOVE_INFO should not be defined");
-#endif
-
-
-#if MBEDTLS_VERSION_MAJOR == 2
-#elif MBEDTLS_VERSION_MAJOR == 3
-#else
-static_assert (false, "MbedTLS version other than 2 or 3");
+#ifdef HAVE_CLOUD
+static MHD_Daemon* micro_httpd{nullptr};
 #endif
 
 
@@ -322,7 +295,7 @@ static void webserver_process_request (const int conn_fd, const std::string clie
 
 #ifndef HAVE_WINDOWS
 // This http server uses BSD sockets.
-void http_server()
+void plain_web_server()
 {
     bool listener_healthy{true};
 
@@ -413,6 +386,8 @@ void http_server()
             tv.tv_sec = 60;
             tv.tv_usec = 0;
             setsockopt(conn_fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+            tv.tv_sec = 120;
+            setsockopt(conn_fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
 
             // The client's remote IPv6 address in hexadecimal digits separated by colons.
             // IPv4 addresses are mapped to IPv6 addresses.
@@ -465,8 +440,9 @@ void http_server_acceptor_processor(SOCKET listen_socket)
     if (client_socket != INVALID_SOCKET)
     {
         // Set timeout on receive, in milliseconds.
-        const char* tv = "600000";
-        setsockopt(client_socket, SOL_SOCKET, SO_RCVTIMEO, tv, sizeof (tv));
+        const DWORD timeout_ms = 60000; // 1 minute
+        setsockopt(client_socket, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout_ms), sizeof(timeout_ms));
+        setsockopt(client_socket, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&timeout_ms), sizeof(timeout_ms));
 
         // The client's remote IPv4 address in dotted notation.
         std::string clientaddress;
@@ -486,7 +462,7 @@ void http_server_acceptor_processor(SOCKET listen_socket)
 
 #ifdef HAVE_WINDOWS
 // This http server uses Windows sockets.
-void http_server()
+void plain_web_server()
 {
     int result;
     bool listener_healthy = true;
@@ -574,509 +550,383 @@ void http_server()
 #endif
 
 
-// Processes a single request from a web client.
-[[maybe_unused]] static void secure_webserver_process_request(mbedtls_ssl_config* conf, mbedtls_net_context client_fd)
-{
-    // Socket receive timeout, secure https.
-#ifndef HAVE_WINDOWS
-    timeval tv {};
-    tv.tv_sec = 60;
-    tv.tv_usec = 0;
-    setsockopt(client_fd.fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-#endif
+#ifdef HAVE_CLOUD
 
-    // The environment for this request.
-    // It gets passed around from function to function during the entire request.
-    // This provides thread-safety to the request.
+
+static bool validate_tls_certificates(const std::string& key, const std::string& certificate)
+{
+    using BioPtr = std::unique_ptr<BIO, decltype(&BIO_free)>;
+    using KeyPtr = std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)>;
+    using CertPtr = std::unique_ptr<X509, decltype(&X509_free)>;
+
+    const BioPtr key_bio(BIO_new_mem_buf(key.data(), static_cast<int>(key.size())), BIO_free);
+    const BioPtr cert_bio(BIO_new_mem_buf(certificate.data(), static_cast<int>(certificate.size())), BIO_free);
+    if (not key_bio or not cert_bio)
+    {
+        database::logs::log("Cannot create OpenSSL BIO for secure web server certificates");
+        return false;
+    }
+
+    const KeyPtr key_ptr(PEM_read_bio_PrivateKey(key_bio.get(), nullptr, nullptr, nullptr), EVP_PKEY_free);
+    if (not key_ptr)
+    {
+        database::logs::log("Invalid secure web server private key PEM");
+        ERR_clear_error();
+        return false;
+    }
+
+    const CertPtr certificate_ptr(PEM_read_bio_X509(cert_bio.get(), nullptr, nullptr, nullptr), X509_free);
+    if (not certificate_ptr)
+    {
+        database::logs::log("Invalid secure web server certificate PEM");
+        ERR_clear_error();
+        return false;
+    }
+
+    // The private key must match the server certificate.
+    if (X509_check_private_key(certificate_ptr.get(), key_ptr.get()) != 1)
+    {
+        database::logs::log("Secure web server private key and certificate do not match");
+        ERR_clear_error();
+        return false;
+    }
+
+    // Certificate validity period: warnings only.
+    const int not_before = X509_cmp_current_time(X509_get0_notBefore(certificate_ptr.get()));
+    const int not_after = X509_cmp_current_time(X509_get0_notAfter(certificate_ptr.get()));
+    if (not_before == 0 || not_after == 0)
+    {
+        database::logs::log("Cannot determine secure web server certificate validity dates");
+    }
+    else
+    {
+        if (not_before > 0)
+            database::logs::log("Warning: The secure web server certificate is not yet valid");
+        if (not_after < 0)
+            database::logs::log("Warning: The secure web server certificate has expired");
+    }
+
+    return true;
+}
+
+
+// Called for each new connection before it is accepted, with the client's address.
+// May handle IP allow lists, deny lists, or simple connection limits.
+static MHD_Result accept_policy([[maybe_unused]] void* cls, [[maybe_unused]] const sockaddr* addr, [[maybe_unused]] socklen_t addrlen)
+{
+    // Return MHD_YES to accept the connection, MHD_NO to drop it.
+    return MHD_YES;
+}
+
+
+// Return the client's remote IPv4 address in dotted notation,
+// or the IPv6 address in colon-hexadecimal notation.
+static std::string get_client_address(MHD_Connection* connection)
+{
+    const auto *info = MHD_get_connection_info(connection, MHD_CONNECTION_INFO_CLIENT_ADDRESS);
+    if (not info)
+        return {};
+    if (not info->client_addr)
+        return {};
+    char remote_address[INET6_ADDRSTRLEN]{};
+    const auto* addr = info->client_addr;
+    if (addr->sa_family == AF_INET)
+    {
+        const auto* s = reinterpret_cast<const sockaddr_in*>(addr);
+        inet_ntop(AF_INET, &s->sin_addr, remote_address, sizeof(remote_address));
+    }
+    else if (addr->sa_family == AF_INET6)
+    {
+        const auto* s = reinterpret_cast<const sockaddr_in6*>(addr);
+        inet_ntop(AF_INET6, &s->sin6_addr, remote_address, sizeof(remote_address));
+    }
+    std::string address = remote_address;
+    convert_ipv6_notation_to_pure_ipv4_notation(address);
+    return address;
+}
+
+
+// Processes a single request from a web client.
+static MHD_Result request_handler([[maybe_unused]] void* closure, MHD_Connection* connection,
+                                  const char* url, const char* method, [[maybe_unused]] const char* version,
+                                  const char* upload_data, size_t* upload_data_size,
+                                  void** request_closure)
+{
+    // First POST call: Set up per-request state, then return.
+    if (*request_closure == nullptr) {
+        *request_closure = new std::string(); // Must match destructor in request terminate handler.
+        return MHD_YES;
+    }
+    auto* post_data = static_cast<std::string*>(*request_closure);
+
+    // Subsequent POST calls: Data arrives in chunks.
+    if (*upload_data_size > 0) {
+        post_data->append(upload_data, *upload_data_size);
+        *upload_data_size = 0;  // tell MHD the chunk was consumed.
+        return MHD_YES;
+    }
+
+    // The final POST call where upload_data_size == 0: POST body is complete.
+    // The single GET call.
+
+    // The live object for this request. Enables parallel requests.
     Webserver_Request request{};
 
-    // This is the secure http server.
+    // This is the secure web server.
     request.secure = true;
 
-    // SSL/TSL data.
-    mbedtls_ssl_context ssl;
-    mbedtls_ssl_init(&ssl);
+    // Whether a POST request.
+    request.is_post = not post_data->empty();
+
+    // Will contain the HTTP headers from the micro HTTP daemon.
+    std::vector<std::pair<std::string,std::string>> mhd_headers{};
 
     try
     {
-        if (config_globals_webserver_running)
+        // Store the client address.
+        request.remote_address = get_client_address(connection);
+
+        // Parse the HTTP headers.
         {
-            // Get the client's remote IPv4 address in dotted notation,
-            // or the IPv6 address in the proper notation,
-            // and put it in the webserver request object.
+            // Browser URL examples:
+            //  GET /index.html HTTP/1.1
+            //  POST /api/data HTTP/1.1
+            // The url passed would contain just /index
+            // Get the query keys/values separately.
+            // MHD has already percent-decoded the value(s).
+            const auto query_iterator = [](void* opaque_query, MHD_ValueKind, const char* key, const char* value) -> MHD_Result
             {
-                sockaddr_storage client_addr{};
-                socklen_t socklen = sizeof(client_addr);
-                getpeername(client_fd.fd, reinterpret_cast<sockaddr*>(&client_addr), &socklen);
-                char remote_address[256];
-                if (client_addr.ss_family == AF_INET)
-                {
-                    auto* s = reinterpret_cast<sockaddr_in*>(&client_addr);
-                    inet_ntop(AF_INET, &s->sin_addr, remote_address, sizeof remote_address);
-                }
-                else if (client_addr.ss_family == AF_INET6)
-                {
-                    auto* s = reinterpret_cast<sockaddr_in6*>(&client_addr);
-                    inet_ntop(AF_INET6, &s->sin6_addr, remote_address, sizeof remote_address);
-                }
-                request.remote_address = remote_address;
-                convert_ipv6_notation_to_pure_ipv4_notation(request.remote_address);
-            }
-
-            // This flag indicates a healthy connection: One that can proceed.
-            bool connection_healthy = true;
-            // Function results.
-            int ret;
-
-            if (connection_healthy)
+                auto* query = static_cast<decltype(request.query)*>(opaque_query);
+                query->insert_or_assign(key ? key : "", value ? value : "");
+                return MHD_YES;  // continue iterating
+            };
+            MHD_get_connection_values(connection, MHD_GET_ARGUMENT_KIND, query_iterator, &request.query);
+            http_process_request_line(method, url, version, request);
+            const auto header_iterator = [] (void* opaque_request, const MHD_ValueKind kind, const char* key, const char* value)
             {
-                ret = mbedtls_ssl_setup(&ssl, conf);
-                if (ret != 0)
+                if (kind == MHD_HEADER_KIND and key and value)
                 {
-                    filter_url_display_mbed_tls_error(ret, nullptr, true, request.remote_address);
-                    connection_healthy = false;
+                    auto* request_ptr = static_cast<Webserver_Request*>(opaque_request);
+                    std::string line;
+                    line.append(key).append(": ").append(value);
+                    http_parse_header(line, *request_ptr);
                 }
-            }
-
-            if (connection_healthy)
-            {
-                mbedtls_ssl_set_bio(&ssl, &client_fd, mbedtls_net_send, mbedtls_net_recv, nullptr);
-            }
-
-            // SSL / TLS handshake.
-            while (connection_healthy && (ret = mbedtls_ssl_handshake(&ssl)) != 0)
-            {
-                if (ret != MBEDTLS_ERR_SSL_WANT_READ && ret != MBEDTLS_ERR_SSL_WANT_WRITE)
-                {
-                    if (config_globals_webserver_running)
-                    {
-                        // In case the secure server runs, display the error.
-                        // And in case the server is interrupted by e.g. Ctrl-C, don't display this error.
-                        filter_url_display_mbed_tls_error(ret, nullptr, true, request.remote_address);
-                    }
-                    connection_healthy = false;
-                }
-            }
-
-            // Read the HTTP headers.
-            bool header_parsed = true;
-            std::string header_line{};
-            while (connection_healthy && header_parsed)
-            {
-                // Read the client's request.
-                // With the HTTP protocol it is not possible to read the request till EOF,
-                // because EOF does not always come,
-                // since the browser may keep the connection open for the response.
-                // The HTTP protocol works per line.
-                // Read and parse one line of data from the client.
-                // An empty line marks the end of the headers.
-                unsigned char buffer[1] = {};
-                ret = mbedtls_ssl_read(&ssl, buffer, 1);
-                if (ret == MBEDTLS_ERR_SSL_WANT_READ) continue;
-                if (ret == MBEDTLS_ERR_SSL_WANT_WRITE) continue;
-                if (ret == 0) header_parsed = false; // 0: EOF
-                if (ret < 0) connection_healthy = false;
-                if (connection_healthy && header_parsed)
-                {
-                    char c = static_cast<char>(buffer[0]);
-                    // The request contains a carriage return (\r) and a line feed (\n).
-                    // The traditional order of this is \r\n.
-                    // Therefore, when a \r is encountered, just disregard it.
-                    // A \n will follow to mark the end of the header line.
-                    if (c == '\r') continue;
-                    // At a new line, parse the received header line.
-                    if (c == '\n')
-                    {
-                        header_parsed = http_parse_header(header_line, request);
-                        header_line.clear();
-                    }
-                    else
-                    {
-                        header_line += c;
-                    }
-                }
-            }
-            header_line.clear();
-
-            if (request.is_post)
-            {
-                // In the case of a POST request, more data follows:
-                // The POST request itself.
-                // The length of that data is indicated in the header's Content-Length line.
-                // Read that data.
-                std::string post_data{};
-                bool done_reading = false;
-                int total_bytes_read = 0;
-                while (connection_healthy && !done_reading)
-                {
-                    unsigned char buffer[1] = {};
-                    ret = mbedtls_ssl_read(&ssl, buffer, 1);
-                    if (ret == MBEDTLS_ERR_SSL_WANT_READ) continue;
-                    if (ret == MBEDTLS_ERR_SSL_WANT_WRITE) continue;
-                    if (ret == 0) done_reading = true; // 0: EOF
-                    if (ret < 0) connection_healthy = false;
-                    if (connection_healthy && !done_reading)
-                    {
-                        char c = static_cast<char>(buffer[0]);
-                        post_data += c;
-                        total_bytes_read++;
-                    }
-                    // "Content-Length" bytes read: Done.
-                    if (total_bytes_read >= request.content_length) done_reading = true;
-                }
-                if (total_bytes_read < request.content_length) connection_healthy = false;
-                // Parse the POSTed data.
-                if (connection_healthy)
-                {
-                    http_parse_post(post_data, request);
-                }
-            }
-
-            // Assemble response.
-            if (connection_healthy)
-            {
-                bootstrap_index(request);
-                http_assemble_response(request);
-            }
-
-            // Write the response to the browser.
-            const char* output = request.reply.c_str();
-            const auto* buf = reinterpret_cast<const unsigned char*>(output);
-            // The C function strlen () fails on null characters in the reply, so take string::size()
-            size_t len = request.reply.size();
-            while (connection_healthy && len > 0)
-            {
-                // Function
-                // int ret = mbedtls_ssl_write (&ssl, buf, len)
-                // will do partial writes in some cases.
-                // If the return value is non-negative but less than length,
-                // the function must be called again with updated arguments:
-                // buf + ret, len - ret
-                // until it returns a value equal to the last 'len' argument.
-                ret = mbedtls_ssl_write(&ssl, buf, len);
-                if (ret > 0)
-                {
-                    buf += ret;
-                    len -= static_cast<size_t>(ret);
-                }
-                else
-                {
-                    // When it returns MBEDTLS_ERR_SSL_WANT_WRITE/READ,
-                    // it must be called later with the *same* arguments,
-                    // until it returns a positive value.
-                    if (ret == MBEDTLS_ERR_SSL_WANT_READ) continue;
-                    if (ret == MBEDTLS_ERR_SSL_WANT_WRITE) continue;
-                    filter_url_display_mbed_tls_error(ret, nullptr, true, request.remote_address);
-                    connection_healthy = false;
-                }
-            }
-
-            // When streaming a file, copy file contents straight from disk to the network file descriptor.
-            // Do not load the entire file into memory.
-            // This enables large file transfers on low-memory devices.
-            if (!request.stream_file.empty())
-            {
-                int filefd =
-#ifdef HAVE_WINDOWS
-                    _open
-#else
-                    open
-#endif
-                    (request.stream_file.c_str(), O_RDONLY);
-                unsigned char buffer[1024];
-                int bytecount;
-                do
-                {
-                    bytecount = static_cast<int>(
-#ifdef HAVE_WINDOWS
-                        _read
-#else
-                        read
-#endif
-                        (filefd, buffer, 1024));
-                    int remaining_length = bytecount;
-                    const auto* buffer_ptr = reinterpret_cast<const unsigned char*>(&buffer);
-                    while (connection_healthy && remaining_length > 0)
-                    {
-                        // Function
-                        // int ret = mbedtls_ssl_write (&ssl, buf, len)
-                        // will do partial writes in some cases.
-                        // If the return value is non-negative but less than length,
-                        // the function must be called again with updated arguments:
-                        // buf + ret, len - ret
-                        // until it returns a value equal to the last 'len' argument.
-                        ret = mbedtls_ssl_write(&ssl, buffer_ptr, static_cast<size_t>(remaining_length));
-                        if (ret > 0)
-                        {
-                            buffer_ptr += ret;
-                            remaining_length -= ret;
-                        }
-                        else
-                        {
-                            // When it returns MBEDTLS_ERR_SSL_WANT_WRITE/READ,
-                            // it must be called later with the *same* arguments,
-                            // until it returns a positive value.
-                            if (ret == MBEDTLS_ERR_SSL_WANT_READ) continue;
-                            if (ret == MBEDTLS_ERR_SSL_WANT_WRITE) continue;
-                            filter_url_display_mbed_tls_error(ret, nullptr, true, request.remote_address);
-                            connection_healthy = false;
-                        }
-                    }
-                }
-                while (bytecount > 0);
-#ifdef HAVE_WINDOWS
-                _close
-#else
-                close
-#endif
-                    (filefd);
-            }
-
-            // Close SSL/TLS connection.
-            if (connection_healthy)
-            {
-                while ((ret = mbedtls_ssl_close_notify(&ssl)) < 0)
-                {
-                    if (ret == MBEDTLS_ERR_SSL_WANT_READ) continue;
-                    if (ret == MBEDTLS_ERR_SSL_WANT_WRITE) continue;
-                    filter_url_display_mbed_tls_error(ret, nullptr, true, request.remote_address);
-                    connection_healthy = false;
-                    break;
-                }
-            }
+                return MHD_YES;
+            };
+            MHD_get_connection_values(connection, MHD_HEADER_KIND, header_iterator, &request);
         }
+
+        // Parse POSTed data if any.
+        if (request.is_post)
+            http_parse_post(*post_data, request);
+
+        // Assemble response.
+        bootstrap_index(request);
+        http_assemble_response(request, &mhd_headers);
     }
     catch (const std::exception& e)
     {
-        std::string message("Internal error: ");
-        message.append(e.what());
-        database::logs::log(message);
-    }
-    catch (const std::exception* e) // NOLINT(*-throw-by-value-catch-by-reference)
-    {
-        std::string message("Internal error: ");
-        message.append(e->what());
-        database::logs::log(message);
+        database::logs::log("Secure web server internal error:", e.what());
     }
     catch (...)
     {
-        database::logs::log("A general internal error occurred");
+        database::logs::log("Secure web server general internal error");
     }
 
-    // Close client network connection.
-    mbedtls_net_free(&client_fd);
-
-    // Done with the SSL context.
-    mbedtls_ssl_free(&ssl);
+    MHD_Response* response;
+    if (request.stream_file.empty())
+    {
+        // The response contains the generated data.
+        // Let the micro HTTP daemon copy the buffer, so 'body' may go out of scope.
+        response = MHD_create_response_from_buffer(request.reply.size(), request.reply.data(), MHD_RESPMEM_MUST_COPY);
+    } else
+    {
+        // Streaming a file copies file data straight from disk to the network file descriptor.
+        // It does not load the file into memory.
+        // This enables large file transfers on low-memory devices.
+        const int fd = open(request.stream_file.c_str(), O_RDONLY | O_CLOEXEC);
+        if (fd < 0)
+            return MHD_NO; // Or queue a 404 response.
+        struct stat st{};
+        if (fstat(fd, &st) != 0 or not S_ISREG(st.st_mode))
+        {
+            close(fd);
+            return MHD_NO;
+        }
+        response = MHD_create_response_from_fd64(static_cast<uint64_t>(st.st_size), fd);
+        if (not response)
+            close(fd); // MHD only takes ownership of the descriptor on success.
+    }
+    if (not response)
+        return MHD_NO;
+    try
+    {
+        std::ranges::for_each(mhd_headers, [response](const auto& key_value)
+        {
+            MHD_add_response_header(response, key_value.first.c_str(), key_value.second.c_str());
+        });
+    }
+    catch (...) { }
+    const MHD_Result result = MHD_queue_response(connection, request.response_code, response);
+    MHD_destroy_response(response);
+    return result;
 }
 
 
-void https_server()
+static void request_completed(
+    // Custom pointer passed as the second argument of MHD_OPTION_NOTIFY_COMPLETED on starting the daemon.
+    [[maybe_unused]] void* closure,
+    // The MHD_Connection the request was received on.
+    [[maybe_unused]] MHD_Connection* connection,
+    // The per-request pointer set in the handler callback.
+    void** request_closure,
+    // The reason the request ended.
+    const MHD_RequestTerminationCode request_termination_code)
 {
-    // On clients, don't run the secure web server.
-    // It is not possible to get a https certificate for https://localhost anyway.
-    // Not running this secure server saves valuable system resources on low power devices.
-    if constexpr (not config::logic::run_secure_server())
+    if (*request_closure)
+    {
+        delete static_cast<std::string*>(*request_closure);
+        *request_closure = nullptr;
+    }
+
+    if (request_termination_code != MHD_REQUEST_TERMINATED_COMPLETED_OK)
+    {
+        constexpr auto termination_code_to_string = [](const MHD_RequestTerminationCode code)
+        {
+            switch (code)
+            {
+            case MHD_REQUEST_TERMINATED_COMPLETED_OK:
+                return "Completed OK";
+            case MHD_REQUEST_TERMINATED_WITH_ERROR:
+                return "Terminated with error";
+            case MHD_REQUEST_TERMINATED_TIMEOUT_REACHED:
+                return "Timeout reached";
+            case MHD_REQUEST_TERMINATED_DAEMON_SHUTDOWN:
+                return "Daemon shutdown";
+            case MHD_REQUEST_TERMINATED_READ_ERROR:
+                return "Read error";
+            case MHD_REQUEST_TERMINATED_CLIENT_ABORT:
+                return "Client abort";
+            default:
+                return "Unknown";
+            }
+        };
+        database::logs::log("Web request terminated:", termination_code_to_string(request_termination_code));
+    }
+}
+
+
+#endif
+
+
+void start_secure_web_server()
+{
+#ifdef HAVE_CLOUD
+
+    // Daemon might already run...
+    if (micro_httpd)
         return;
 
-    // The https network port to listen on.
-    // Port 0..9 means: Don't run the secure web server.
-    const std::string network_port = config::logic::https_network_port();
-    if (network_port.length() <= 1)
+// #define DEBUG 1
+    constexpr unsigned int flags = MHD_NO_FLAG
+            | MHD_USE_INTERNAL_POLLING_THREAD
+            | MHD_USE_DUAL_STACK // Both IPv4 and IPv6.
+#ifdef DEBUG
+            | MHD_USE_DEBUG
+#endif
+#ifdef __linux__
+        | MHD_USE_EPOLL // The epoll suits many connections on Linux.
+#endif
+    | MHD_USE_TLS
+        ;
+
+    const auto port = static_cast<uint16_t>(filter::string::convert_to_int(config::logic::https_network_port()));
+    if (port < 1024)
+    {
+        database::logs::log("Secure web server port number", port, "is too low");
         return;
+    }
+
+    constexpr unsigned int thread_count {4};
+
+    // Pass as first parameter to the callback. Pass state, e.g. pointer to block list.
+    void* accept_policy_cls {nullptr};
+
+    // Pass as first parameter to the request handler.
+    void* request_handler_cls {nullptr};
 
     // Check whether all the certificates are there and can be read.
     // If not, log some feedback and don't run the secure web server.
-    const std::string server_key_path{config::logic::server_key_path(false)};
-    const std::string server_certificate_path{config::logic::server_certificate_path(false)};
-    const std::string authorities_certificates_path{config::logic::authorities_certificates_path(false)};
-    if (!server_key_path.empty())
+    if (config::logic::privkey_pem_path(false).empty())
     {
-        if (const std::string contents{filter_url_file_get_contents(server_key_path)};
-            contents.empty())
-        {
-            database::logs::log("Cannot read", server_key_path, "so not running secure server");
-            return;
-        }
-    }
-    else
-    {
-        database::logs::log("Cannot find server private key in", config::logic::server_key_path(true), "so not running secure server");
+        database::logs::log("Cannot find server private key in", config::logic::privkey_pem_path(true), "so not running secure server");
         return;
     }
-    if (!server_certificate_path.empty())
+    const static std::string privkey_pem = filter_url_file_get_contents(config::logic::privkey_pem_path(false));
+    if (privkey_pem.empty())
     {
-        if (filter_url_file_get_contents(server_certificate_path).empty())
-        {
-            database::logs::log("Cannot read", server_certificate_path, "so not running secure server");
-            return;
-        }
-    }
-    else
-    {
-        database::logs::log("Cannot find server certificate in", config::logic::server_certificate_path(true), "so not running secure server");
-        return;
-    }
-    if (!authorities_certificates_path.empty())
-    {
-        if (const std::string contents{filter_url_file_get_contents(authorities_certificates_path)};
-            contents.empty())
-        {
-            database::logs::log("Cannot read", authorities_certificates_path, "so not running secure server");
-            return;
-        }
-    }
-    else
-    {
-        database::logs::log("Cannot find certificate authorities chain in", config::logic::authorities_certificates_path(true), "so not running secure server");
+        database::logs::log("Cannot read", config::logic::privkey_pem_path(true), "so not running secure server");
         return;
     }
 
-    // File descriptor for the listener.
-    mbedtls_net_context listen_fd;
-    mbedtls_net_init(&listen_fd);
-
-    // The SSL configuration for the lifetime of the server.
-    // This is done during initialization of mbed TLS.
-    mbedtls_ssl_config conf;
-    mbedtls_ssl_config_init(&conf);
-
-    mbedtls_ssl_cache_context cache;
-    mbedtls_ssl_cache_init(&cache);
-
-    // A single entropy source that is used in all the threads.
-    mbedtls_entropy_context entropy;
-    mbedtls_entropy_init(&entropy);
-
-    mbedtls_ctr_drbg_context ctr_drbg;
-    mbedtls_ctr_drbg_init(&ctr_drbg);
-
-    const psa_status_t psa_status = psa_crypto_init();
-#pragma GCC diagnostic push
-#pragma clang diagnostic ignored "-Wold-style-cast"
-    if (psa_status != PSA_SUCCESS)
+    // With libmicrohttpd don't add the chain separately.
+    // MHD_OPTION_HTTPS_MEM_CERT accepts a PEM string,
+    // and that string can contain several certificates concatenated:
+    // the leaf first, then the rest of the chain.
+    // So you just load the fullchain file into server_certificate instead of the leaf-only file.
+    // The full chain is needed because many Bibledit clients don't have access to the trust store.
+    // Without the full chain they cannot connect securely to the Cloud.
+    if (config::logic::fullchain_pem_path(false).empty())
     {
-#pragma GCC diagnostic pop
-        database::logs::log("Failure to run PSA crypto initialization: Not running the secure server");
+        database::logs::log("Cannot find authorities certificate in", config::logic::fullchain_pem_path(true), "so not running secure server");
+        return;
+    }
+    const static std::string fullchain_pem = filter_url_file_get_contents(config::logic::fullchain_pem_path(false));
+    if (fullchain_pem.empty())
+    {
+        database::logs::log("Cannot read", config::logic::fullchain_pem_path(true), "so not running secure server");
         return;
     }
 
-    // Load the private RSA server key.
-    mbedtls_pk_context pkey;
-    mbedtls_pk_init(&pkey);
-    int ret =
-        mbedtls_pk_parse_keyfile(&pkey, server_key_path.c_str(), nullptr, mbedtls_ctr_drbg_random, &ctr_drbg);
-    if (ret != 0)
+    // Validate PEM encoding and private key/certificate match.
+    // Expiration and trust problems are warnings.
+    if (not validate_tls_certificates(privkey_pem, fullchain_pem))
     {
-        filter_url_display_mbed_tls_error(ret, nullptr, true, std::string());
-        database::logs::log("Invalid", server_key_path, "so not running secure server");
+        database::logs::log("Invalid TLS certificates, so not running secure server");
         return;
     }
 
-    // Server certificates store.
-    mbedtls_x509_crt srvcert;
-    mbedtls_x509_crt_init(&srvcert);
-
-    // Load the server certificate.
-    ret = mbedtls_x509_crt_parse_file(&srvcert, server_certificate_path.c_str());
-    if (ret != 0)
+    micro_httpd = MHD_start_daemon(flags, port,
+                                   &accept_policy, accept_policy_cls,
+                                   &request_handler, request_handler_cls,
+                                   MHD_OPTION_CONNECTION_TIMEOUT, 60u, // Idle timeout in seconds.
+                                   MHD_OPTION_THREAD_POOL_SIZE, thread_count, // Worker threads.
+                                   MHD_OPTION_CONNECTION_LIMIT, 200u, // Maximum simultaneous connections.
+                                   MHD_OPTION_NOTIFY_COMPLETED, &request_completed, nullptr, // Callback + its cls.
+                                   MHD_OPTION_HTTPS_MEM_KEY, privkey_pem.c_str(), // TLS private key.
+                                   MHD_OPTION_HTTPS_MEM_CERT, fullchain_pem.c_str(), // TLS full chain certificate.
+                                   MHD_OPTION_END);
+    if (not micro_httpd)
     {
-        filter_url_display_mbed_tls_error(ret, nullptr, true, std::string());
-        database::logs::log("Invalid", server_certificate_path, "so not running secure server");
+        database::logs::log("Failed to start secure web server:", strerror(errno));
         return;
     }
 
-    // Load the chain of certificates of the certificate authorities.
-    ret = mbedtls_x509_crt_parse_file(&srvcert, authorities_certificates_path.c_str());
-    if (ret != 0)
-    {
-        filter_url_display_mbed_tls_error(ret, nullptr, true, std::string());
-        database::logs::log("Invalid", authorities_certificates_path, "so not running secure server");
-        return;
-    }
-
-    // Seed the random number generator.
-    auto* pers = "Cloud";
-    ret = mbedtls_ctr_drbg_seed(&ctr_drbg, mbedtls_entropy_func, &entropy, reinterpret_cast<const unsigned char*>(pers),
-                                strlen(pers));
-    if (ret != 0)
-    {
-        filter_url_display_mbed_tls_error(ret, nullptr, true, std::string());
-        return;
-    }
-
-    // Setup the listening TCP socket.
-    ret = mbedtls_net_bind(&listen_fd, nullptr, network_port.c_str(), MBEDTLS_NET_PROTO_TCP);
-    if (ret != 0)
-    {
-        filter_url_display_mbed_tls_error(ret, nullptr, true, std::string());
-        return;
-    }
-
-    // Setup SSL/TLS default values for the lifetime of the https server.
-    ret = mbedtls_ssl_config_defaults(&conf, MBEDTLS_SSL_IS_SERVER, MBEDTLS_SSL_TRANSPORT_STREAM,
-                                      MBEDTLS_SSL_PRESET_DEFAULT);
-    if (ret != 0)
-    {
-        filter_url_display_mbed_tls_error(ret, nullptr, true, std::string());
-        return;
-    }
-    mbedtls_ssl_conf_rng(&conf, mbedtls_ctr_drbg_random, &ctr_drbg);
-    mbedtls_ssl_conf_session_cache(&conf, &cache, mbedtls_ssl_cache_get, mbedtls_ssl_cache_set);
-    mbedtls_ssl_conf_ca_chain(&conf, srvcert.next, nullptr);
-    ret = mbedtls_ssl_conf_own_cert(&conf, &srvcert, &pkey);
-    if (ret != 0)
-    {
-        filter_url_display_mbed_tls_error(ret, nullptr, true, std::string());
-        return;
-    }
-
-    // Whether the plain http server redirects to secure http.
-    // Possible automatic forwarding from http to https is postponed till here
-    // because only here it is known whether the https server runs at all.
-    // https://github.com/bibledit/cloud/issues/866
-    config_globals_enforce_https_browser = config::logic::enforce_https_browser();
-    config_globals_enforce_https_client = config::logic::enforce_https_client();
-
-    std::cout << "Listening on https://localhost:" << network_port << std::endl;
-
-    // Keep preparing for, accepting, and processing client connections.
-    while (config_globals_webserver_running)
-    {
-        // Client connection file descriptor.
-        mbedtls_net_context client_fd;
-        mbedtls_net_init(&client_fd);
-
-        // Wait until a client connects.
-        ret = mbedtls_net_accept(&listen_fd, &client_fd, nullptr, 0, nullptr);
-        if (ret != 0)
-        {
-            filter_url_display_mbed_tls_error(ret, nullptr, true, std::string());
-            continue;
-        }
-
-        // Handle this request via the thread pool, enabling parallel requests.
-        const auto conf_ptr = std::addressof(conf);
-        enqueue_task([conf_ptr, client_fd] { secure_webserver_process_request(conf_ptr, client_fd); });
-    }
-
-    // Wait shortly to give sufficient time to let the connection fail,
-    // before the local SSL/TLS variables get out of scope,
-    // which would lead to a segmentation fault if those variables were still in use.
-    std::this_thread::sleep_for(std::chrono::milliseconds(5));
-
-    // Close listening socket, freeing it for a possible subsequent server process.
-    mbedtls_net_free(&listen_fd);
-
-    // Shutting down mbed TLS.
-    mbedtls_x509_crt_free(&srvcert);
-    mbedtls_pk_free(&pkey);
-    mbedtls_ssl_config_free(&conf);
-    mbedtls_ssl_cache_free(&cache);
-    mbedtls_ctr_drbg_free(&ctr_drbg);
-    mbedtls_entropy_free(&entropy);
-    mbedtls_psa_crypto_free();
+    std::cout << "Secure web server listening on port " << port << std::endl;
+#endif
 }
+
+
+void stop_secure_web_server()
+{
+#ifdef HAVE_CLOUD
+    if (not micro_httpd) // Daemon might not run.
+        return;
+    MHD_stop_daemon(micro_httpd); // Stop it and wait till done.
+    micro_httpd = nullptr;
+#endif
+}
+
 
 
 // Storage for the worker threads
@@ -1086,19 +936,21 @@ static std::vector<std::thread> thread_pool;
 //   The underlying std::deque is unlikely to give severe heap fragmentation
 //   because it allocates a block on the heap for many elements at once,
 //   dozens or hundreds per chunk.
-static std::queue<std::function<void()>> tasks;
+static std::queue<std::function<void()>> tasks_queue;
 
 // Mutex to synchronize access to shared data.
-static std::mutex mutex;
+static std::mutex tasks_mutex;
 
 // Condition variable to signal changes in the state of the tasks queue.
-static std::condition_variable cv;
+static std::condition_variable tasks_cv;
 
 // Flag to indicate whether the thread pool should run.
 static std::atomic run_pool {false};
 
 void start_thread_pool(const std::size_t num_threads)
 {
+    database::logs::log("Start thread pool: Web request tasks queue size is ", tasks_queue.size()); // Todo
+
     // Guard against double starting.
     if (run_pool)
         return;
@@ -1113,12 +965,12 @@ void start_thread_pool(const std::size_t num_threads)
                 // before executing the task so that other threads can perform enqueue tasks.
                 {
                     // Locking the queue so that data can be shared safely.
-                    std::unique_lock lock(mutex);
+                    std::unique_lock lock(tasks_mutex);
 
                     // Waiting until there is a task to execute or the pool is stopped.
                     // While in .wait it unlocks the mutex on the queue.
-                    cv.wait(lock, [] {
-                        return not tasks.empty() or not run_pool;
+                    tasks_cv.wait(lock, [] {
+                        return not tasks_queue.empty() or not run_pool;
                     });
 
                     // Exit the thread in case the pool is stopped, disregarding pending http requests.
@@ -1126,8 +978,8 @@ void start_thread_pool(const std::size_t num_threads)
                         return;
 
                     // Get the next task from the queue.
-                    task = std::move(tasks.front());
-                    tasks.pop();
+                    task = std::move(tasks_queue.front());
+                    tasks_queue.pop();
                 }
 
                 // Run the task in this thread.
@@ -1140,15 +992,20 @@ void start_thread_pool(const std::size_t num_threads)
 
 void stop_thread_pool()
 {
+    database::logs::log("Stop thread pool: Web request tasks queue size is ", tasks_queue.size()); // Todo
+
     // Guard against double stopping.
     if (not run_pool)
         return;
 
     // Indicate stop.
-    run_pool = false;
+    {
+        std::lock_guard lock(tasks_mutex);
+        run_pool = false;
+    }
 
     // Notify all threads
-    cv.notify_all();
+    tasks_cv.notify_all();
 
     // Join all worker threads, if possible, to ensure they have completed their tasks.
     std::ranges::for_each(thread_pool, [](std::thread &t)
@@ -1158,18 +1015,21 @@ void stop_thread_pool()
     });
     // Clear them so they are no longer available on a possible subsequent shutdown.
     thread_pool.clear();
+    // Clear remaining tasks. // Todo
+    // while (not tasks_queue.empty())
+    //     tasks_queue.pop();
 }
 
 
 void enqueue_task(std::function<void()> task)
 {
-    bool large_queue {false};
+    bool large_queue;
     {
-        std::unique_lock lock(mutex);
-        tasks.emplace(std::move(task));
-        large_queue = tasks.size() > 50;
+        std::unique_lock lock(tasks_mutex);
+        tasks_queue.emplace(std::move(task));
+        large_queue = tasks_queue.size() > 50;
     }
-    cv.notify_one();
+    tasks_cv.notify_one();
     // If the queue gets too large, it waits shortly.
     // That should reduce the request rate.
     if (large_queue)

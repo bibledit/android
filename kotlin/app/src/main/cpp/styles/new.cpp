@@ -29,6 +29,9 @@
 #include <styles/sheets.h>
 #include <assets/header.h>
 #include "database/styles.h"
+#include <session/logic.h>
+
+#include "filter/string.hpp"
 
 
 std::string styles_new_url()

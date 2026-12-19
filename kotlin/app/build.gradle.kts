@@ -12,8 +12,8 @@ android {
         applicationId = "org.bibledit.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 192
-        versionName = "5.1.061"
+        versionCode = 193
+        versionName = "5.1.063"
 
         ndk {
             debugSymbolLevel = "FULL"

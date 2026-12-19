@@ -32,6 +32,10 @@
 #include <ipc/focus.h>
 #include <navigation/passage.h>
 
+#include <database/config/user.h>
+
+#include "filter/string.hpp"
+
 
 std::string workspace_index_url()
 {

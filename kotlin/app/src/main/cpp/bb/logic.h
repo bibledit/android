@@ -19,8 +19,10 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 
 #pragma once
 
-#include <config/libraries.h>
-#include <classes/merge.h>
+#include <string>
+#include <vector>
+struct Merge_Conflict;
+
 
 namespace bible_logic {
 

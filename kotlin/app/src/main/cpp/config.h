@@ -20,11 +20,10 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 
 #define VERSION_MAJOR 5
 #define VERSION_MINOR 1
-#define VERSION_PATCH 061
-#define VERSION "5.1.061"
-#define HAVE_LIBMBEDTLS
-/* #undef HAVE_LIBPROC */
-#define HAVE_GTEST
+#define VERSION_PATCH 063
+#define VERSION "5.1.063"
+#define HAVE_LIBPROC
+/* #undef HAVE_GTEST */
 #define PACKAGE_DATA_DIR "/usr/share/bibledit"
 #define PACKAGE_PREFIX_DIR "/usr"
 /* #undef COMPILER_GCC */

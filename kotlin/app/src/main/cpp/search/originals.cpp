@@ -35,6 +35,10 @@
 #include <menu/logic.h>
 #include <access/bible.h>
 
+#include <database/config/user.h>
+
+#include "filter/string.hpp"
+
 
 std::string search_originals_url ()
 {

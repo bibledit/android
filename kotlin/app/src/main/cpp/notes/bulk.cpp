@@ -17,26 +17,28 @@
  */
 
 
-#include <notes/bulk.h>
-#include <assets/view.h>
-#include <assets/page.h>
+#include <map>
+#include <ostream>
+#include <vector>
+#include <access/bible.h>
 #include <assets/header.h>
-#include <filter/roles.h>
-#include <filter/string.h>
-#include <filter/url.h>
-#include <webserver/request.h>
-#include <locale/translate.h>
-#include <database/notes.h>
-#include <database/temporal.h>
+#include <assets/page.h>
+#include <assets/view.h>
 #include <database/logs.h>
 #include <database/noteassignment.h>
-#include <notes/logic.h>
-#include <access/bible.h>
-#include <ipc/focus.h>
-#include <notes/index.h>
+#include <database/notes.h>
+#include <database/temporal.h>
+#include <database/config/user.h>
 #include <dialog/yes.h>
-#include <trash/handler.h>
-#include <menu/logic.h>
+#include <filter/roles.h>
+#include <filter/string.h>
+#include <filter/string.hpp>
+#include <ipc/focus.h>
+#include <locale/translate.h>
+#include <notes/bulk.h>
+#include <notes/logic.h>
+#include <session/logic.h>
+#include <webserver/request.h>
 
 
 std::string notes_bulk_url ()
@@ -87,7 +89,7 @@ std::string notes_bulk (Webserver_Request& webserver_request)
   
   
   // The admin disables notes selection on Bibles, so the admin sees all notes, even notes referring to non-existing Bibles.
-  if (webserver_request.session_logic ()->get_level () == roles::admin) bibles.clear ();
+  if (webserver_request.session_logic()->get_level () == roles::admin) bibles.clear ();
 
   
   
@@ -165,7 +167,7 @@ std::string notes_bulk (Webserver_Request& webserver_request)
   
   if (assign) {
     std::string assignee = webserver_request.query["assign"];
-    const std::string& user = webserver_request.session_logic ()->get_username ();
+    const std::string& user = webserver_request.session_logic()->get_username();
     std::vector <std::string> assignees = database_noteassignment.assignees (user);
     if (filter::string::in_array (assignee, assignees)) {
       for (auto identifier : identifiers) {
@@ -192,7 +194,7 @@ std::string notes_bulk (Webserver_Request& webserver_request)
 
   
   if (unassignme) {
-    const std::string& username = webserver_request.session_logic ()->get_username ();
+    const std::string& username = webserver_request.session_logic()->get_username();
     for (auto identifier : identifiers) {
       if (database_notes.is_assigned (identifier, username)) {
         notes_logic.unassignUser (identifier, username);

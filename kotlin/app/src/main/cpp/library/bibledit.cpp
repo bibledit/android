@@ -17,14 +17,25 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
 
-#include <config/libraries.h>
+#include <config.h>
+
+#include <chrono>
+#include <signal.h>
+#include <stdlib.h>
+#include <algorithm>
+#include <iostream>
+#include <string>
+#include <vector>
+#include <config.h>
+#include <config/logic.h>
+#include <filter/passage.h>
+#include <sqlite/sqlite3.h>
 #include <webserver/webserver.h>
 #include <webserver/request.h>
 #include <library/bibledit.h>
 #include <config/globals.h>
 #include <filter/url.h>
 #include <filter/string.h>
-#include <filter/date.h>
 #include <thread>
 #include <timer/index.h>
 #include <database/config/general.h>
@@ -32,11 +43,9 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 #include <database/logs.h>
 #include <database/mappings.h>
 #include <database/books.h>
-#include <setup/index.h>
 #include <setup/logic.h>
 #include <library/locks.h>
-#ifndef HAVE_CLOUD
-#else
+#ifdef HAVE_CLOUD
 #include <curl/curl.h>
 #endif
 #include <sendreceive/logic.h>
@@ -45,12 +54,13 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 #include <ipc/focus.h>
 #include <client/logic.h>
 #include "tasks/logic.h"
+#include <session/logic.h>
+#include <database/config/user.h>
 
 
 static bool bibledit_started{false};
 static std::thread * timer_thread_ptr {nullptr};
 static std::thread * plain_web_server_thread_ptr {nullptr};
-static std::thread * secure_web_server_thread_ptr {nullptr};
 
 
 // Get Bibledit's version number.
@@ -223,10 +233,10 @@ void bibledit_start_library()
     tasks::tasks_logic_start_thread_pool(config::logic::maximum_simultaneous_background_tasks());
 
     // Run the plain web server in a thread.
-    plain_web_server_thread_ptr = new std::thread(http_server);
+    plain_web_server_thread_ptr = new std::thread(plain_web_server);
 
-    // Run the secure web server in a thread.
-    secure_web_server_thread_ptr = new std::thread(https_server);
+    // Start the micro http daemon.
+    start_secure_web_server();
 
     // Run the timers in a thread.
     timer_thread_ptr = new std::thread(timer_index);
@@ -368,15 +378,13 @@ void bibledit_stop_library()
 
     // Wait till the servers and the timers shut down.
     plain_web_server_thread_ptr->join();
-    secure_web_server_thread_ptr->join();
     timer_thread_ptr->join();
+    stop_secure_web_server();
 
     // Clear memory.
     delete plain_web_server_thread_ptr;
-    delete secure_web_server_thread_ptr;
     delete timer_thread_ptr;
     plain_web_server_thread_ptr = nullptr;
-    secure_web_server_thread_ptr = nullptr;
     timer_thread_ptr = nullptr;
 }
 

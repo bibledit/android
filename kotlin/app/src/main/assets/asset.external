@@ -211,7 +211,7 @@ utf8/readme.txt
 config/googletranslate.txt
 config/userfacingurl.txt
 config/ldap.txt
-config/certificates.sh
+config/certificates.txt
 images/index.html
 images/gitflag
 images/view.html

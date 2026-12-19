@@ -17,7 +17,7 @@
  */
 
 
-#include "session/logic.h"
+#include <session/logic.h>
 #include <assets/external.h>
 #include <client/index.h>
 #include <client/logic.h>
@@ -31,6 +31,8 @@
 #include <filter/url.h>
 #include <locale/translate.h>
 #include <sync/setup.h>
+
+#include "filter/string.hpp"
 
 
 // Returns whether Client mode is enabled.

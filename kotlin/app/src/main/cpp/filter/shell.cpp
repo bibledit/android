@@ -17,15 +17,28 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
 
+#include <chrono>
+#include <config.h>
+#include <database/logs.h>
 #include <filter/shell.h>
 #include <filter/string.h>
 #include <filter/url.h>
-#include <database/logs.h>
 #ifdef HAVE_CLOUD
 #include <sys/wait.h>
 #endif
 #ifdef HAVE_WINDOWS
 #include <tlhelp32.h>
+#endif
+#include <errno.h>
+#include <fcntl.h>
+#include <functional>
+#include <ranges>
+#include <set>
+#include <stdlib.h>
+#include <string.h>
+#include <thread>
+#ifndef HAVE_WINDOWS
+#include <unistd.h>
 #endif
 
 
@@ -73,8 +86,8 @@ static const char* get_executable_internal(const Executable executable)
       return "which";
     case Executable::zip:
       return "zip";
-    case Executable::__start__:
-    case Executable::__end__:
+    case Executable::_start_:
+    case Executable::_end_:
     default:
       return "false";
   }
@@ -84,8 +97,8 @@ static const char* get_executable_internal(const Executable executable)
 #ifdef HAVE_CLOUD
 void check_existence_executables()
 {
-  const int start = static_cast<int>(Executable::__start__);
-  const int end = static_cast<int>(Executable::__end__);
+  const int start = static_cast<int>(Executable::_start_);
+  const int end = static_cast<int>(Executable::_end_);
   for (int i {start + 1}; i < end; i++) {
     const char* executable = get_executable_internal(static_cast<Executable>(i));
     if (!is_present (executable)) {

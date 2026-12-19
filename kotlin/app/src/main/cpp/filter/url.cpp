@@ -17,19 +17,18 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
 
-#include <filter/url.h>
-#include <webserver/http.h>
-#include <webserver/request.h>
-#include <config/globals.h>
 #include <config.h>
+#include <config/globals.h>
+#include <filter/url.h>
+#include <webserver/request.h>
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wold-style-cast"
 #include <filter/UriCodec.hpp>
 #pragma GCC diagnostic pop
-#include <filter/string.h>
-#include <filter/date.h>
 #include <database/books.h>
 #include <database/logs.h>
+#include <filter/date.h>
+#include <filter/string.h>
 #ifdef HAVE_CLOUD
 #include <curl/curl.h>
 #endif
@@ -37,18 +36,56 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 #pragma GCC diagnostic ignored "-Wzero-as-null-pointer-constant"
 #pragma GCC diagnostic ignored "-Wold-style-cast"
 #pragma GCC diagnostic ignored "-Wswitch-enum"
-#include <mbedtls/version.h>
 #include <mbedtls/platform.h>
-#include "mbedtls/net_sockets.h"
-#include "mbedtls/debug.h"
-#include "mbedtls/ssl.h"
-#include "mbedtls/entropy.h"
 #include "mbedtls/ctr_drbg.h"
+#include "mbedtls/debug.h"
+#include "mbedtls/entropy.h"
 #include "mbedtls/error.h"
+#include "mbedtls/net_sockets.h"
+#include "mbedtls/ssl.h"
+#include "webserver/http.h"
 #pragma GCC diagnostic pop
 #ifdef HAVE_WINDOWS
 #pragma comment(lib, "bcrypt.lib")
 #endif
+#include <algorithm>
+#include <chrono>
+#include <errno.h>
+#include <exception>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <map>
+#ifdef HAVE_WINDOWS
+#include <ws2tcpip.h>
+#endif
+#ifndef HAVE_WINDOWS
+#include <netdb.h>
+#include <netinet/tcp.h>
+#include <sys/param.h>
+#include <sys/socket.h>
+#endif
+#include <stddef.h>
+#include <stdio.h>
+#include <string.h>
+#include <string>
+#include <thread>
+#ifndef HAVE_WINDOWS
+#include <unistd.h>
+#endif
+#include <utility>
+#include <vector>
+#include <config/logic.h>
+#include <mbedtls/build_info.h>
+#include <mbedtls/mbedtls_config.h>
+#include <mbedtls/x509_crt.h>
+#include <psa/crypto.h>
+#include <psa/crypto_extra.h>
+#include <psa/crypto_types.h>
+#ifndef HAVE_WINDOWS
+#include <sys/time.h>
+#endif
+
 
 // Static check on required definitions, taken from the ssl_client1.c example.
 #ifndef MBEDTLS_BIGNUM_C
@@ -141,11 +178,9 @@ void redirect_browser(Webserver_Request& webserver_request, const std::string& u
     // If the page contains the topbar suppressing query,
     // the same query will be appended to the URL of the redirected page.
     if (webserver_request.query.contains("topbar") or webserver_request.post_count("topbar"))
-    {
         location = filter_url_build_http_query(location, {{"topbar", "0"}});
-    }
 
-    webserver_request.header = "Location: " + location;
+    webserver_request.header = {http::Location, location};
     webserver_request.response_code = 302;
 }
 
@@ -932,7 +967,7 @@ std::string filter_url_http_post(const std::string& url, [[maybe_unused]] std::s
             curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
             if (http_code != 200)
             {
-                error.append("Server response " + filter_url_http_response_code_text(static_cast<int>(http_code)));
+                error.append("Server response " + filter_url_http_response_code_text(static_cast<unsigned int>(http_code)));
             }
         }
         else
@@ -948,7 +983,7 @@ std::string filter_url_http_post(const std::string& url, [[maybe_unused]] std::s
 }
 
 
-std::string filter_url_http_response_code_text(int code)
+std::string filter_url_http_response_code_text(unsigned int code)
 {
     std::string text = std::to_string(code);
     text.append(" ");
@@ -1537,8 +1572,8 @@ std::string filter_url_http_request_mbed(std::string url, std::string& error,
     // Send the request.
     if (connection_healthy)
     {
-        std::string request = "GET";
-        if (!post.empty()) request = "POST";
+        std::string request = http::GET;
+        if (!post.empty()) request = http::POST;
         request.append(" ");
         request.append(url);
         request.append(" ");
