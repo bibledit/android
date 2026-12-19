@@ -161,7 +161,9 @@ class MainActivity : AppCompatActivity() {
     // Function is called when the app is obscured.
     public override fun onPause() {
         super.onPause()
-        StopLibrary()
+        // Don't stop the web server.
+        // https://github.com/bibledit/cloud/issues/1148
+        // StopLibrary()
         stopTimer()
     }
 
@@ -169,7 +171,9 @@ class MainActivity : AppCompatActivity() {
     // Function is called when the user completely leaves the activity.
     override fun onStop() {
         super.onStop()
-        StopLibrary()
+        // Don't stop the web server.
+        // https://github.com/bibledit/cloud/issues/1148
+        // StopLibrary()
         stopTimer()
     }
 
