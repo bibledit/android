@@ -17,29 +17,30 @@
  */
 
 
-#include <changes/changes.h>
+#include <config.h>
+#include <iomanip>
+#include <map>
+#include <sstream>
+#include <utility>
+#include <vector>
 #include <assets/header.h>
-#include <assets/view.h>
 #include <assets/page.h>
-#include <filter/roles.h>
-#include <filter/url.h>
-#include <filter/string.h>
-#include <filter/md5.h>
-#include <webserver/request.h>
-#include <locale/translate.h>
-#include <client/logic.h>
-#include <demo/logic.h>
+#include <assets/view.h>
+#include <changes/changes.h>
+#include <changes/logic.h>
+#include <config/logic.h>
 #include <database/modifications.h>
 #include <database/notes.h>
-#include <trash/handler.h>
-#include <ipc/focus.h>
-#include <navigation/passage.h>
-#include <changes/logic.h>
-#include <menu/logic.h>
-#include <pugixml/include.h>
-
 #include <database/config/user.h>
+#include <filter/passage.h>
+#include <filter/roles.h>
+#include <filter/string.h>
+#include <ipc/focus.h>
+#include <locale/translate.h>
+#include <navigation/passage.h>
 #include <session/logic.h>
+#include <trash/handler.h>
+#include <webserver/request.h>
 
 
 std::string changes_changes_url ()
@@ -84,7 +85,7 @@ std::string changes_changes (Webserver_Request& webserver_request)
     const int remove = filter::string::convert_to_int (webserver_request.post_get("remove"));
     trash_change_notification (webserver_request, remove);
     database::modifications::deleteNotification (remove);
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
     webserver_request.database_config_user()->add_removed_change (remove);
 #endif
     webserver_request.database_config_user()->set_change_notifications_checksum ("");
@@ -142,7 +143,7 @@ std::string changes_changes (Webserver_Request& webserver_request)
   if (const std::string matching = webserver_request.query ["matching"];
       !matching.empty ()) {
     const std::vector<int> ids = database::modifications::clearNotificationMatches(username, matching, changes_bible_category(), selectedbible);
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
     // Client records deletions for sending to the Cloud.
     for (const auto id : ids) {
       webserver_request.database_config_user()->add_removed_change(id);
@@ -159,7 +160,7 @@ std::string changes_changes (Webserver_Request& webserver_request)
     for (const auto id : ids) {
       trash_change_notification(webserver_request, id);
       database::modifications::deleteNotification(id);
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
       webserver_request.database_config_user()->add_removed_change(id);
 #endif
       webserver_request.database_config_user()->set_change_notifications_checksum("");
@@ -173,7 +174,7 @@ std::string changes_changes (Webserver_Request& webserver_request)
     for (const auto id : ids) {
       trash_change_notification (webserver_request, id);
       database::modifications::deleteNotification (id);
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
       webserver_request.database_config_user()->add_removed_change (id);
 #endif
       webserver_request.database_config_user()->set_change_notifications_checksum ("");
@@ -188,7 +189,7 @@ std::string changes_changes (Webserver_Request& webserver_request)
     for (auto id : ids) {
       trash_change_notification (webserver_request, id);
       database::modifications::deleteNotification (id);
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
       webserver_request.database_config_user()->add_removed_change (id);
 #endif
       webserver_request.database_config_user()->set_change_notifications_checksum ("");

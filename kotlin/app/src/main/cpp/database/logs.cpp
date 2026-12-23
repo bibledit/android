@@ -17,10 +17,14 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
 
+#include <thread>
+#include <cstddef>
+#include <ostream>
+#include <config/logic.h>
 #include <database/logs.h>
-#include <filter/url.h>
-#include <filter/string.h>
 #include <filter/date.h>
+#include <filter/string.h>
+#include <filter/url.h>
 #include <journal/logic.h>
 
 
@@ -65,7 +69,7 @@ void log_internal(std::string description, const int minimum_role)
     else
         description.insert(0, std::to_string(minimum_role) + " ");
     filter_url_file_put_contents_append(file, description);
-#ifdef HAVE_WINDOWS
+#if HAVE_WINDOWS
     // Delay to cover for lower usec granularity on Windows.
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
 #endif

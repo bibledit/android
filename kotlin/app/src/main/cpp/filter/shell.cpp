@@ -17,16 +17,18 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
 
+#include <algorithm>
 #include <chrono>
 #include <config.h>
 #include <database/logs.h>
 #include <filter/shell.h>
 #include <filter/string.h>
 #include <filter/url.h>
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
 #include <sys/wait.h>
 #endif
-#ifdef HAVE_WINDOWS
+#if HAVE_WINDOWS
+#include <windows.h>
 #include <tlhelp32.h>
 #endif
 #include <errno.h>
@@ -37,7 +39,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 #include <stdlib.h>
 #include <string.h>
 #include <thread>
-#ifndef HAVE_WINDOWS
+#if !HAVE_WINDOWS
 #include <unistd.h>
 #endif
 
@@ -94,7 +96,7 @@ static const char* get_executable_internal(const Executable executable)
 }
 
 
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
 void check_existence_executables()
 {
   const int start = static_cast<int>(Executable::_start_);
@@ -139,7 +141,7 @@ int run ([[maybe_unused]] std::string directory,
          [[maybe_unused]] std::string* output,
          [[maybe_unused]] std::string* error)
 {
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
   database::logs::log ("Did not run on client:", command);
   return 0;
 #else
@@ -183,7 +185,7 @@ int run (const std::string& command,
          [[maybe_unused]] const char* parameter,
          [[maybe_unused]] std::string& output)
 {
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
   database::logs::log ("Did not run on client:", command);
   return 0;
 #else
@@ -226,7 +228,7 @@ int run (const std::string& command,
 // The output of the process, both stdout and stderr, go into $out_err.
 int run (std::string command, std::string& out_err)
 {
-#ifdef HAVE_IOS
+#if HAVE_IOS
   return 0;
 #else
   const std::string pipe = filter_url_tempfile ();
@@ -242,7 +244,7 @@ int run (std::string command, std::string& out_err)
 bool is_present (const char* program)
 {
   // No executables in client mode.
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
   (void) program;
   return false;
 #else
@@ -258,7 +260,7 @@ std::vector<std::string> active_processes ()
 {
   std::vector<std::string> processes;
   
-#ifdef HAVE_WINDOWS
+#if HAVE_WINDOWS
   
   HANDLE hProcessSnap = CreateToolhelp32Snapshot (TH32CS_SNAPPROCESS, 0);
   if (hProcessSnap != INVALID_HANDLE_VALUE) {
@@ -307,7 +309,7 @@ int vfork ([[maybe_unused]] std::string& output,
            [[maybe_unused]] const char* p13)
 {
   int status = 0;
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
   database::logs::log ("Did not run on client:", command);
 #else
   

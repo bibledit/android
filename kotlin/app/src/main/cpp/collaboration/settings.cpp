@@ -17,6 +17,7 @@
  */
 
 
+#include <map>
 #include <assets/header.h>
 #include <assets/page.h>
 #include <assets/view.h>
@@ -28,6 +29,7 @@
 #include <filter/url.h>
 #include <jobs/index.h>
 #include <locale/translate.h>
+#include <tasks/enums.h>
 #include <tasks/logic.h>
 #include <webserver/request.h>
 

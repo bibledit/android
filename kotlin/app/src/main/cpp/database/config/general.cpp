@@ -17,7 +17,15 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
 
+#include <config.h>
+#include <functional>
+#include <map>
+#include <mutex>
+#include <shared_mutex>
+#include <string_view>
+#include <utility>
 #include <config/globals.h>
+#include <config/logic.h>
 #include <database/logic.h>
 #include <database/config/general.h>
 #include <filter/string.h>
@@ -308,7 +316,7 @@ std::string get_site_url()
     // The site URL is set upon login, normally.
     // In a client setup, there is never a login.
     // Consequently, the site URL is never set.
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
     // In case of a client, return a predefined URL.
     std::string url = "http://localhost:";
     url.append(::config::logic::http_network_port());

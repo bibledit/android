@@ -17,17 +17,16 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
 
-#include <session/logic.h>
-
-#include <filter/string.h>
-#include <filter/url.h>
-#include <filter/date.h>
-#include <database/books.h>
+#include <config.h>
+#include <vector>
+#include <config/globals.h>
+#include <config/logic.h>
 #include <database/config/general.h>
 #include <database/config/user.h>
-#include <cstdlib>
+#include <filter/string.h>
+#include <filter/url.h>
+#include <session/logic.h>
 #include <webserver/request.h>
-#include <config/globals.h>
 
 
 namespace config::logic {
@@ -161,7 +160,7 @@ std::string site_url (const Webserver_Request& webserver_request)
 // This returns the filtered value of file userfacingurl.conf.
 std::string manual_user_facing_url ()
 {
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
   return std::string();
 #else
   // Read the configuration file.

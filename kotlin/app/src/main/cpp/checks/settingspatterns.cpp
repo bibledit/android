@@ -17,19 +17,17 @@
  */
 
 
-#include <checks/settingspatterns.h>
-#include <assets/view.h>
-#include <assets/page.h>
-#include <filter/roles.h>
-#include <webserver/request.h>
-#include <locale/translate.h>
-#include <database/config/bible.h>
+#include <config.h>
 #include <access/bible.h>
 #include <assets/header.h>
-#include <menu/logic.h>
-#include <checks/settings.h>
-
+#include <assets/page.h>
+#include <assets/view.h>
+#include <checks/settingspatterns.h>
+#include <database/config/bible.h>
 #include <database/config/user.h>
+#include <filter/roles.h>
+#include <locale/translate.h>
+#include <webserver/request.h>
 
 
 std::string checks_settingspatterns_url ()
@@ -40,7 +38,7 @@ std::string checks_settingspatterns_url ()
 
 bool checks_settingspatterns_acl ([[maybe_unused]] Webserver_Request& webserver_request)
 {
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
   return true;
 #else
   return roles::access_control (webserver_request, roles::manager);

@@ -17,6 +17,11 @@
  */
 
 
+#include <config.h>
+#if !HAVE_WINDOWS
+#include <unistd.h>
+#endif
+#include <vector>
 #include <assets/page.h>
 #include <assets/view.h>
 #include <collaboration/link.h>
@@ -33,7 +38,7 @@ void collaboration_link ([[maybe_unused]] const std::string& object,
                          [[maybe_unused]] const int jobid,
                          [[maybe_unused]] const std::string& direction)
 {
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
   // Repository details for local and remote.
   const std::string& url = database::config::bible::get_remote_repository_url (object);
   const std::string& path = filter_git_directory (object);

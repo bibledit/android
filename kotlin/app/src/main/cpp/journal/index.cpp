@@ -17,21 +17,23 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
 
-#include <journal/index.h>
-#include <assets/view.h>
-#include <assets/page.h>
+#include <config.h>
+#include <iomanip>
+#include <map>
+#include <sstream>
+#include <vector>
 #include <assets/header.h>
-#include <webserver/request.h>
-#include <filter/url.h>
-#include <filter/string.h>
-#include <filter/date.h>
-#include <filter/roles.h>
-#include <database/logs.h>
-#include <locale/translate.h>
-#include <menu/logic.h>
+#include <assets/page.h>
+#include <assets/view.h>
 #include <client/logic.h>
+#include <database/logs.h>
+#include <filter/roles.h>
+#include <filter/string.h>
+#include <filter/url.h>
+#include <journal/index.h>
 #include <locale/logic.h>
-
+#include <locale/translate.h>
+#include <webserver/request.h>
 #include <session/logic.h>
 
 
@@ -44,11 +46,11 @@ const char * journal_index_url ()
 bool journal_index_acl ([[maybe_unused]]Webserver_Request& webserver_request)
 {
   // In Client mode, anyone can view the journal.
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
   return true;
 #endif
   // In the Cloud, the role of Consultant or higher can view the journal.
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
   if (roles::access_control (webserver_request, roles::consultant)) {
     return true;
   }
@@ -72,7 +74,7 @@ std::string render_journal_entry (std::string filename, [[maybe_unused]] int use
   [[maybe_unused]] int entryLevel = filter::string::convert_to_int (entry);
   // Cloud: Only render journal entries of a sufficiently high level.
   // Client: Render journal entries of any level.
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
   if (entryLevel > userlevel) return std::string();
 #endif
   // Remove the user's level.

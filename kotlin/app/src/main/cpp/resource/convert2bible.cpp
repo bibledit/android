@@ -17,15 +17,14 @@
  */
 
 
-#include <resource/convert2bible.h>
-#include <filter/string.h>
-#include <filter/roles.h>
-#include <resource/logic.h>
+#include <vector>
 #include <database/bibles.h>
-#include <database/usfmresources.h>
 #include <database/books.h>
 #include <database/logs.h>
+#include <database/usfmresources.h>
 #include <locale/translate.h>
+#include <resource/convert2bible.h>
+#include <tasks/enums.h>
 #include <tasks/logic.h>
 
 

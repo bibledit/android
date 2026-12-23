@@ -25,7 +25,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 #include <database/logs.h>
 #include <filter/archive.h>
 #include <filter/shell.h>
-#ifdef HAVE_WINDOWS
+#if HAVE_WINDOWS
 #include <filter/string.h>
 #endif
 #include <filter/url.h>
@@ -45,10 +45,10 @@ namespace filter::archive {
 // Returns the path to the compressed archive it created.
 std::string zip_folder (std::string folder)
 {
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
   return zip_folder_shell_internal (folder);
 #endif
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
   return zip_folder_miniz_internal (folder);
 #endif
 }
@@ -60,7 +60,7 @@ std::string zip_folder_shell_internal (std::string folder)
 {
   if (!file_or_dir_exists (folder)) return std::string();
   std::string zippedfile = filter_url_tempfile () + ".zip";
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
   std::string logfile = filter_url_tempfile () + ".log";
   folder = filter_url_escape_shell_argument (folder);
   std::string command = "cd " + folder + " && " + filter::shell::get_executable_name(filter::shell::Executable::zip) + " -r " + zippedfile + " * > " + logfile + " 2>&1";\
@@ -91,7 +91,7 @@ std::string zip_folder_miniz_internal (std::string folder)
   for (auto path : paths) {
     bool is_dir = filter_url_is_dir (path);
     std::string file = path.substr (folder.size () + 1);
-#ifdef HAVE_WINDOWS
+#if HAVE_WINDOWS
     // The file names in Windows will be backslashes (\) at this point.
     // But the mzip library, in its current configuration, works with forward slashes (/).
     // So the code below, in case of Windows, updates the type of slashes.
@@ -118,10 +118,10 @@ std::string zip_folder_miniz_internal (std::string folder)
 // Returns the path to the folder it created.
 std::string unzip (std::string file)
 {
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
   return unzip_shell_internal (file);
 #endif
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
   return unzip_miniz_internal (file);
 #endif
 }
@@ -132,7 +132,7 @@ std::string unzip (std::string file)
 std::string unzip_shell_internal ([[maybe_unused]] std::string file)
 {
   std::string folder = filter_url_tempfile ();
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
   filter_url_mkdir (folder);
   folder += directory_separator;
   const std::string logfile = filter_url_tempfile () + ".log";
@@ -256,7 +256,7 @@ std::string tar_gzip_file (std::string filename)
   const std::string logfile = filter_url_tempfile () + ".log";
   const std::string command = "cd " + dirname + " && " + std::string(filter::shell::get_executable_name(filter::shell::Executable::tar)) + " -czf " + tarball + " " + basename + " > " + logfile + " 2>&1";
   int return_var;
-#ifdef HAVE_IOS
+#if HAVE_IOS
   // Crashes on iOS.
   return_var = 1;
 #else
@@ -282,7 +282,7 @@ std::string tar_gzip_folder (std::string folder)
   std::string logfile = filter_url_tempfile () + ".log";
   std::string command = "cd " + folder + " && " + std::string(filter::shell::get_executable_name(filter::shell::Executable::tar)) + " -czf " + tarball + " . > " + logfile + " 2>&1";
   int return_var;
-#ifdef HAVE_IOS
+#if HAVE_IOS
   // Crashes on iOS.
   return_var = 1;
 #else
@@ -310,7 +310,7 @@ std::string untar_gzip (std::string file)
   std::string logfile = filter_url_tempfile () + ".log";
   std::string command = "cd " + folder + " && " + std::string(filter::shell::get_executable_name(filter::shell::Executable::tar)) + " zxf " + file + " > " + logfile + " 2>&1";
   int return_var;
-#ifdef HAVE_IOS
+#if HAVE_IOS
   // Crashes on iOS.
   return_var = 1;
 #else

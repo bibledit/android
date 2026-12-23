@@ -25,10 +25,13 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 #include <webserver/http.h>
 #include <webserver/request.h>
 #include <webserver/webserver.h>
-#ifdef HAVE_WINDOWS
+#if HAVE_WINDOWS
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
 #include <io.h>
 #endif
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
 #include <microhttpd.h>
 #include <openssl/pem.h>
 #include <openssl/x509.h>
@@ -37,6 +40,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 #include <openssl/bio.h>
 #include <openssl/evp.h>
 #include <openssl/types.h>
+#endif
+#if !HAVE_WINDOWS
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
@@ -46,7 +51,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 #include <memory>
 #include <fcntl.h>
 #include <sys/stat.h>
-#ifndef HAVE_WINDOWS
+#if !HAVE_WINDOWS
 #include <unistd.h>
 #endif
 #include <chrono>
@@ -62,12 +67,13 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 #include <mutex>
 #include <queue>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 #include <config/logic.h>
 
 
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
 static MHD_Daemon* micro_httpd{nullptr};
 #endif
 
@@ -230,7 +236,7 @@ static void webserver_process_request (const int conn_fd, const std::string clie
                     if (!request.stream_file.empty())
                     {
                         const int file_fd =
-#ifdef HAVE_WINDOWS
+#if HAVE_WINDOWS
                             _open
 #else
                             open
@@ -241,7 +247,7 @@ static void webserver_process_request (const int conn_fd, const std::string clie
                         do
                         {
                             byte_count = static_cast<int>(
-#ifdef HAVE_WINDOWS
+#if HAVE_WINDOWS
                                 _read
 #else
                                 read
@@ -254,7 +260,7 @@ static void webserver_process_request (const int conn_fd, const std::string clie
                             }
                         }
                         while (byte_count > 0);
-#ifdef HAVE_WINDOWS
+#if HAVE_WINDOWS
                         _close
 #else
                         close
@@ -283,7 +289,7 @@ static void webserver_process_request (const int conn_fd, const std::string clie
     }
 
     // Done: Close.
-#ifdef HAVE_WINDOWS
+#if HAVE_WINDOWS
     shutdown(conn_fd, SD_BOTH);
     closesocket(conn_fd);
 #else
@@ -293,7 +299,7 @@ static void webserver_process_request (const int conn_fd, const std::string clie
 }
 
 
-#ifndef HAVE_WINDOWS
+#if !HAVE_WINDOWS
 // This http server uses BSD sockets.
 void plain_web_server()
 {
@@ -302,11 +308,11 @@ void plain_web_server()
     // Create a listening socket.
     // This represents an endpoint.
     // This prepares to accept incoming connections on.
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
     // A client listens on IPv4, see also below.
     const int listen_fd = socket(AF_INET, SOCK_STREAM, 0);
 #endif
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
     // The Cloud listens on address family AF_INET6 for both IPv4 and IPv6.
     const int listen_fd = socket(AF_INET6, SOCK_STREAM, 0);
 #endif
@@ -333,7 +339,7 @@ void plain_web_server()
     }
 
     // The listening socket will be an endpoint for all requests to a port on this host.
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
     // When configured as a client, it listens on the IPv4 loopback device.
     // It has been seen on Ubuntu 16.04 that a Bibledit Client would not listen on a IPv6 loopback device.
     sockaddr_in server_addr{};
@@ -341,7 +347,7 @@ void plain_web_server()
     server_addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     server_addr.sin_port = htons(static_cast<decltype(server_addr.sin_port)>(filter::string::convert_to_int (config::logic::http_network_port())));
 #endif
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
     // When configured as a server it listens on any IPv6 address.
     sockaddr_in6 server_addr = {};
     server_addr.sin6_flowinfo = 0;
@@ -417,7 +423,7 @@ void plain_web_server()
 #endif
 
 
-#ifdef HAVE_WINDOWS
+#if HAVE_WINDOWS
 bool server_accepting_flag {false};
 std::mutex server_accepting_mutex;
 
@@ -460,7 +466,7 @@ void http_server_acceptor_processor(SOCKET listen_socket)
 #endif
 
 
-#ifdef HAVE_WINDOWS
+#if HAVE_WINDOWS
 // This http server uses Windows sockets.
 void plain_web_server()
 {
@@ -550,7 +556,7 @@ void plain_web_server()
 #endif
 
 
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
 
 
 static bool validate_tls_certificates(const std::string& key, const std::string& certificate)
@@ -821,7 +827,7 @@ static void request_completed(
 
 void start_secure_web_server()
 {
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
 
     // Daemon might already run...
     if (micro_httpd)
@@ -919,7 +925,7 @@ void start_secure_web_server()
 
 void stop_secure_web_server()
 {
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
     if (not micro_httpd) // Daemon might not run.
         return;
     MHD_stop_daemon(micro_httpd); // Stop it and wait till done.

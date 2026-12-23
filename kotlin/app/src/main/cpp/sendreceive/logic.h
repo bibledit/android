@@ -19,9 +19,9 @@
 
 #pragma once
 
-#include <config/libraries.h>
-#include <filter/string.hpp>
-#include <tasks/enums.h>
+#include <cstdint>
+#include <string>
+namespace tasks::enums { enum class paratext_sync : uint8_t; }
 
 void sendreceive_queue_bible (std::string bible);
 

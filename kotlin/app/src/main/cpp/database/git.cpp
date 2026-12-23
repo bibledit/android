@@ -17,6 +17,9 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
 
+#include <algorithm>
+#include <functional>
+#include <map>
 #include <database/git.h>
 #include <filter/url.h>
 #include <filter/string.h>
@@ -28,7 +31,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 // It is checked and optionally recreated at least once a day.
 
 
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
 
 
 constexpr auto database_name{"git"};

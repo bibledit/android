@@ -17,7 +17,10 @@
  */
 
 
-#include <session/logic.h>
+#include <config.h>
+#include <iomanip>
+#include <sstream>
+#include <stddef.h>
 #include <assets/external.h>
 #include <client/index.h>
 #include <client/logic.h>
@@ -30,15 +33,15 @@
 #include <filter/string.h>
 #include <filter/url.h>
 #include <locale/translate.h>
+#include <session/logic.h>
 #include <sync/setup.h>
-
 #include "filter/string.hpp"
 
 
 // Returns whether Client mode is enabled.
 bool client_logic_client_enabled()
 {
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
     return false;
 #endif
     return database::config::general::get_client_mode();

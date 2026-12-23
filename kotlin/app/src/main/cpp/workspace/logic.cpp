@@ -17,10 +17,15 @@
  */
 
 
-#include <session/logic.h>
-
+#include <algorithm>
+#include <config.h>
+#include <functional>
+#include <ranges>
+#include <sstream>
+#include <utility>
 #include <consistency/index.h>
 #include <database/logs.h>
+#include <database/config/user.h>
 #include <edit/index.h>
 #include <editone/index.h>
 #include <editusfm/index.h>
@@ -30,11 +35,10 @@
 #include <notes/index.h>
 #include <resource/index.h>
 #include <search/index.h>
+#include <session/logic.h>
 #include <sync/logic.h>
 #include <webserver/request.h>
 #include <workspace/logic.h>
-
-#include <database/config/user.h>
 
 
 std::vector<std::string> workspace_get_default_names()
@@ -511,7 +515,7 @@ void workspace_cache_for_cloud([[maybe_unused]] Webserver_Request& webserver_req
                                [[maybe_unused]] bool widths,
                                [[maybe_unused]] bool heights)
 {
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
     // For a client, store the setting for sending to the server.
     if (urls)
         webserver_request.database_config_user()->add_updated_setting(Sync_Logic::settings_send_workspace_urls);

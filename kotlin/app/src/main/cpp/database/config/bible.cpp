@@ -17,11 +17,16 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
 
-#include <database/config/bible.h>
-#include <filter/url.h>
-#include <filter/string.h>
-#include <styles/logic.h>
+#include <config.h>
+#include <mutex>
+#include <shared_mutex>
+#include <unordered_map>
+#include <vector>
 #include <database/logic.h>
+#include <database/config/bible.h>
+#include <filter/string.h>
+#include <filter/url.h>
+#include <styles/logic.h>
 
 
 namespace database::config::bible {
@@ -183,7 +188,7 @@ constexpr auto double_spaces_usfm_key{"double-spaces-usfm"};
 bool get_check_double_spaces_usfm(const std::string& bible)
 {
     // Check is on by default in the Cloud, and off on a client.
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
     constexpr auto standard = "";
 #else
     constexpr auto standard = "true";
@@ -293,7 +298,7 @@ constexpr auto check_well_formed_usfm_key{"check-well-formed-usfm"};
 bool get_check_well_formed_usfm(const std::string& bible)
 {
     // Check is on by default in the Cloud, and off on a client.
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
     constexpr auto standard = "";
 #else
     constexpr auto standard = "true";

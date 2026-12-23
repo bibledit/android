@@ -17,6 +17,10 @@
  */
 
 
+#include <config.h>
+#include <map>
+#include <optional>
+#include <vector>
 #include <assets/header.h>
 #include <assets/page.h>
 #include <assets/view.h>
@@ -52,7 +56,7 @@ std::string collaboration_index (Webserver_Request& webserver_request)
   Assets_View view;
 
   
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
 
 
   // The selected Bible to set collaboration up for.

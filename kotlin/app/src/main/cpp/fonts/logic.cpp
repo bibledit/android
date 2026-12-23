@@ -17,12 +17,11 @@
  */
 
 
+#include <config.h>
 #include <database/config/bible.h>
 #include <filter/string.h>
 #include <filter/url.h>
 #include <fonts/logic.h>
-
-#include "database/logs.h"
 
 
 namespace fonts::logic {
@@ -91,7 +90,7 @@ void erase(const std::string& font)
 std::string get_text_font(const std::string& bible)
 {
     std::string font = database::config::bible::get_text_font(bible);
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
     const std::string client_font = database::config::bible::get_text_font_client(bible);
     if (!client_font.empty())
     {

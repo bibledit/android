@@ -17,35 +17,28 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
 
-#include <database/maintenance.h>
-#include <filter/roles.h>
-#include <filter/url.h>
-#include <webserver/request.h>
-#include <database/logs.h>
-#include <database/users.h>
-#include <database/mail.h>
-#include <database/confirm.h>
-#include <database/books.h>
-#include <database/bibles.h>
-#include <database/styles.h>
-#include <database/ipc.h>
-#include <database/notes.h>
-#include <database/check.h>
-#include <database/sprint.h>
-#include <database/navigation.h>
-#include <database/sprint.h>
-#include <database/jobs.h>
-#include <database/config/user.h>
-#include <database/cache.h>
-#include <database/login.h>
-#include <database/privileges.h>
-#include <database/git.h>
-#include <database/statistics.h>
-#include <client/logic.h>
-#include <notes/logic.h>
-#include <sword/logic.h>
+#include <config.h>
 #include <access/logic.h>
-#include <database/logic.h>
+#include <client/logic.h>
+#include <database/bibles.h>
+#include <database/check.h>
+#include <database/confirm.h>
+#include <database/git.h>
+#include <database/ipc.h>
+#include <database/jobs.h>
+#include <database/login.h>
+#include <database/logs.h>
+#include <database/mail.h>
+#include <database/maintenance.h>
+#include <database/navigation.h>
+#include <database/notes.h>
+#include <database/privileges.h>
+#include <database/statistics.h>
+#include <database/users.h>
+#include <database/config/user.h>
+#include <filter/roles.h>
+#include <notes/logic.h>
+#include <webserver/request.h>
 
 
 void database_maintenance ()
@@ -74,7 +67,7 @@ void database_maintenance ()
   database_mail.optimize ();
   
   
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
   database::confirm::trim ();
   database::confirm::optimize ();
 #endif
@@ -99,12 +92,6 @@ void database_maintenance ()
   database::check::optimize ();
   
   
-#ifdef HAVE_CLOUD
-  Database_Sprint database_sprint = Database_Sprint ();
-  database_sprint.optimize ();
-#endif
-  
-  
   Database_Navigation database_navigation;
   database_navigation.create();
   database_navigation.trim();
@@ -125,12 +112,12 @@ void database_maintenance ()
   DatabasePrivileges::optimize ();
   
   
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
   database::git::optimize ();
 #endif
 
   
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
   Database_Statistics::optimize ();
 #endif
 

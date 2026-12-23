@@ -17,13 +17,18 @@
  */
 
 
-#include <sources/oshb.h>
-#include <database/oshb.h>
+#include <iostream>
+#include <map>
+#include <stdlib.h>
+#include <string>
+#include <unistd.h>
+#include <utility>
 #include <database/books.h>
-#include <filter/string.h>
-#include <filter/passage.h>
+#include <database/oshb.h>
 #include <filter/shell.h>
+#include <filter/string.h>
 #include <pugixml/include.h>
+#include <sources/oshb.h>
 
 
 void sources_oshb_parse ()
@@ -39,7 +44,7 @@ void sources_oshb_parse ()
   std::cout << file << std::endl;
 
   std::string command = std::string(filter::shell::get_executable_name(filter::shell::Executable::gunzip)) + " sources/oshb.xml.gz";
-#ifndef HAVE_IOS
+#if !HAVE_IOS
   [[maybe_unused]] auto result = system (command.c_str ());
 #endif
   

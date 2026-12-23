@@ -18,20 +18,17 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 
 
 #include <config.h>
+#include <ranges>
 #include <access/bible.h>
-#include <webserver/request.h>
-#include <database/config/bible.h>
-#include <database/privileges.h>
 #include <client/logic.h>
-#include <filter/roles.h>
-#include <filter/string.h>
-
 #include <database/bibles.h>
-
-#include "database/users.h"
+#include <database/privileges.h>
+#include <database/config/bible.h>
 #include <database/config/user.h>
+#include <filter/roles.h>
 #include <session/logic.h>
-
+#include <webserver/request.h>
+#include "database/users.h"
 #include "filter/string.hpp"
 
 
@@ -45,11 +42,11 @@ bool read ([[maybe_unused]] Webserver_Request& webserver_request,
     [[maybe_unused]] std::string user)
 {
   // Client: User has access to all Bibles.
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
   return true;
 #endif
 
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
 
   // Get the level, that is the role, of the given user.
   const auto get_role_level = [&]
@@ -92,7 +89,7 @@ bool read ([[maybe_unused]] Webserver_Request& webserver_request,
 // Returns true if the user has write access to the $bible.
 bool write (Webserver_Request& webserver_request, const std::string& bible, std::string user)
 {
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
   // Client: When not yet connected to the Cloud, the user has access to all Bibles.
   // When connected to the Cloud, this no longer applies,
   // since the client now receives the privileges from the Cloud.
@@ -146,7 +143,7 @@ bool write (Webserver_Request& webserver_request, const std::string& bible, std:
 // then the user is considered not to have write access to the entire $bible.
 bool book_write (Webserver_Request& webserver_request, std::string user, const std::string& bible, const int book)
 {
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
   // Client: When not yet connected to the Cloud, the user has access to the book.
   // When connected to the Cloud, this no longer applies,
   // since the client now receives the privileges from the Cloud.

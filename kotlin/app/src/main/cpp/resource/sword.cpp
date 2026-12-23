@@ -17,21 +17,21 @@
  */
 
 
-#include <resource/sword.h>
-#include <assets/view.h>
-#include <assets/page.h>
+#include <config.h>
+#include <map>
+#include <vector>
 #include <assets/header.h>
+#include <assets/page.h>
+#include <assets/view.h>
 #include <filter/roles.h>
-#include <filter/string.h>
 #include <filter/url.h>
-#include <filter/shell.h>
-#include <webserver/request.h>
-#include <locale/translate.h>
-#include <resource/logic.h>
-#include <tasks/logic.h>
 #include <journal/index.h>
+#include <locale/translate.h>
+#include <resource/sword.h>
 #include <sword/logic.h>
-#include <menu/logic.h>
+#include <tasks/enums.h>
+#include <tasks/logic.h>
+#include <webserver/request.h>
 
 
 std::string resource_sword_url ()
@@ -82,7 +82,7 @@ std::string resource_sword (Webserver_Request& webserver_request)
   view.set_variable ("moduleblock", moduleblock);
 
   
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
   view.enable_zone ("client");
 #else
   view.enable_zone ("server");

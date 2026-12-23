@@ -17,40 +17,46 @@
  */
 
 
-#include <setup/logic.h>
-#include <webserver/request.h>
-#include <database/config/general.h>
-#include <database/logs.h>
-#include <database/localization.h>
-#include <database/confirm.h>
-#include <database/jobs.h>
-#include <database/sprint.h>
-#include <database/mail.h>
-#include <database/navigation.h>
-#include <database/mappings.h>
-#include <database/noteactions.h>
-#include <database/bibleactions.h>
-#include <database/versifications.h>
-#include <database/modifications.h>
-#include <database/notes.h>
-#include <database/state.h>
-#include <database/login.h>
-#include <database/privileges.h>
-#include <database/git.h>
-#include <database/statistics.h>
-#include <database/check.h>
-#include <styles/sheets.h>
-#include <filter/string.h>
-#include <filter/url.h>
-#include <filter/roles.h>
-#include <filter/date.h>
+#include <chrono>
+#include <config.h>
+#include <iostream>
+#include <map>
+#include <string.h>
+#include <thread>
+#include <utility>
+#include <vector>
 #include <config/globals.h>
-#include <demo/logic.h>
-#include <locale/logic.h>
-#include <tasks/logic.h>
-#include <database/logic.h>
-
+#include <config/logic.h>
+#include <database/bibleactions.h>
 #include <database/bibles.h>
+#include <database/check.h>
+#include <database/confirm.h>
+#include <database/git.h>
+#include <database/jobs.h>
+#include <database/localization.h>
+#include <database/logic.h>
+#include <database/login.h>
+#include <database/logs.h>
+#include <database/mail.h>
+#include <database/mappings.h>
+#include <database/modifications.h>
+#include <database/navigation.h>
+#include <database/noteactions.h>
+#include <database/notes.h>
+#include <database/privileges.h>
+#include <database/state.h>
+#include <database/statistics.h>
+#include <database/versifications.h>
+#include <database/config/general.h>
+#include <demo/logic.h>
+#include <filter/roles.h>
+#include <filter/url.h>
+#include <locale/logic.h>
+#include <setup/logic.h>
+#include <styles/sheets.h>
+#include <tasks/enums.h>
+#include <tasks/logic.h>
+#include <webserver/request.h>
 #include "database/styles.h"
 #include "database/users.h"
 
@@ -87,7 +93,7 @@ void setup_conditionally (const char * package)
       database::logs::log (message);
     }
     
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
     // Cloud updates the available SWORD modules and web resources.
     tasks::tasks_logic_queue (tasks::enums::task::refresh_sword_modules);
     tasks::tasks_logic_queue (tasks::enums::task::refresh_web_resources);
@@ -100,7 +106,7 @@ void setup_conditionally (const char * package)
   if (config::logic::version () != database::config::general::get_installed_interface_version ()) {
     
     // In client mode or in demo mode do not display the page for entering the admin's details.
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
     setup_complete_gui ();
 #endif
     if (config::logic::demo_enabled ()) setup_complete_gui ();
@@ -127,7 +133,7 @@ void setup_conditionally (const char * package)
   // Once the tasks are really complete, they will clear the flag.
   tasks::tasks_logic_queue (tasks::enums::task::reindex_bibles);
   tasks::tasks_logic_queue (tasks::enums::task::reindex_notes);
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
   // Same for the resource downloader, for the client.
   tasks::tasks_logic_queue (tasks::enums::task::sync_resources);
 #endif
@@ -217,18 +223,13 @@ void setup_initialize_data ()
   config_globals_setup_message = "checks";
   database::check::create ();
   setup_generate_locale_databases (false);
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
   config_globals_setup_message = "confirmations";
   database::confirm::create ();
   database::confirm::upgrade();
 #endif
   config_globals_setup_message = "jobs";
   database_jobs::create ();
-#ifdef HAVE_CLOUD
-  config_globals_setup_message = "sprint";
-  Database_Sprint database_sprint;
-  database_sprint.create ();
-#endif
   config_globals_setup_message = "mail";
   Database_Mail database_mail (webserver_request);
   database_mail.create ();
@@ -256,7 +257,7 @@ void setup_initialize_data ()
   DatabasePrivileges::create ();
   DatabasePrivileges::upgrade ();
   DatabasePrivileges::optimize ();
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
   config_globals_setup_message = "git";
   database::git::create ();
   config_globals_setup_message = "statistics";
@@ -310,13 +311,13 @@ void setup_complete_gui ()
 // Generate the locale databases.
 void setup_generate_locale_databases (bool progress)
 {
-#ifdef HAVE_ANDROID
+#if HAVE_ANDROID
   // On Android, do not generate the locale databases.
   // On this low power device, generating them would take quite a while, as experience shows.
   // Instead of generating them, the builder and installer put the pre-generated databases into place.
   return;
 #endif
-#ifdef HAVE_IOS
+#if HAVE_IOS
   // Same story for iOS.
   return;
 #endif
@@ -338,13 +339,13 @@ void setup_generate_locale_databases (bool progress)
 // Generate the verse mapping databases.
 void setup_generate_verse_mapping_databases ()
 {
-#ifdef HAVE_ANDROID
+#if HAVE_ANDROID
   // On Android, do not generate the verse mapping databases.
   // On this low power device, generating them would take quite a while, as experience shows.
   // Instead of generating them, the builder and installer put the pre-generated databases into place.
   return;
 #endif
-#ifdef HAVE_IOS
+#if HAVE_IOS
   // Same story for iOS.
   return;
 #endif
@@ -360,13 +361,13 @@ void setup_generate_verse_mapping_databases ()
 // Generate the versification databases.
 void setup_generate_versification_databases ()
 {
-#ifdef HAVE_ANDROID
+#if HAVE_ANDROID
   // On Android, do not generate the verse mapping databases.
   // On this low power device, generating them would take quite a while, as experience shows.
   // Instead of generating them, the builder and installer put the pre-generated databases into place.
   return;
 #endif
-#ifdef HAVE_IOS
+#if HAVE_IOS
   // Same story for iOS.
   return;
 #endif

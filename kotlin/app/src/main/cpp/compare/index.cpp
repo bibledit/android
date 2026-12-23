@@ -17,22 +17,27 @@
  */
 
 
+#include <algorithm>
+#include <functional>
+#include <map>
+#include <pugixml/include.h>
+#include <sstream>
+#include <utility>
+#include <vector>
 #include <assets/header.h>
 #include <assets/page.h>
 #include <assets/view.h>
 #include <compare/index.h>
+#include <database/bibles.h>
 #include <database/jobs.h>
 #include <database/usfmresources.h>
 #include <filter/roles.h>
-#include <filter/string.h>
 #include <filter/url.h>
 #include <jobs/index.h>
 #include <locale/translate.h>
+#include <tasks/enums.h>
 #include <tasks/logic.h>
 #include <webserver/request.h>
-#include <database/bibles.h>
-#include <pugixml/include.h>
-
 #include "filter/string.hpp"
 
 

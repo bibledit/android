@@ -17,23 +17,27 @@
  */
 
 
-#include <workspace/index.h>
-#include <assets/view.h>
-#include <assets/page.h>
+#include <cmath>
+#include <map>
+#include <optional>
+#include <stddef.h>
+#include <vector>
 #include <assets/header.h>
+#include <assets/page.h>
+#include <assets/view.h>
+#include <database/notes.h>
+#include <database/config/user.h>
+#include <filter/passage.h>
 #include <filter/roles.h>
 #include <filter/string.h>
 #include <filter/url.h>
-#include <webserver/request.h>
-#include <locale/translate.h>
-#include <database/notes.h>
-#include <workspace/logic.h>
-#include <menu/logic.h>
 #include <ipc/focus.h>
+#include <locale/translate.h>
+#include <menu/logic.h>
 #include <navigation/passage.h>
-
-#include <database/config/user.h>
-
+#include <webserver/request.h>
+#include <workspace/index.h>
+#include <workspace/logic.h>
 #include "filter/string.hpp"
 
 
@@ -129,7 +133,7 @@ std::string workspace_index(Webserver_Request& webserver_request)
         // Continue with the other parameters for the workspace.
         const std::string width = widths[key];
         const int editor_number = editor_numbers[key];
-        const int row = static_cast<int>(round(key / 5)) + 1;
+        const int row = static_cast<int>(std::round(key / 5)) + 1;
         const int column = key % 5 + 1;
         std::string variable = "url" + std::to_string(row) + std::to_string(column);
         view.set_variable(variable, url);

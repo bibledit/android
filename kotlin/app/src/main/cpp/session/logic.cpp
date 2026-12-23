@@ -17,16 +17,15 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
 
-#include <session/logic.h>
-#include <database/sqlite.h>
-#include <database/users.h>
-#include <database/login.h>
-#include <webserver/request.h>
-#include <filter/url.h>
-#include <filter/string.h>
-#include <filter/roles.h>
+#include <string>
+#include <vector>
 #include <config/globals.h>
+#include <database/login.h>
+#include <database/users.h>
+#include <filter/roles.h>
+#include <session/logic.h>
 #include <user/logic.h>
+#include <webserver/request.h>
 
 
 // The username and password for a demo installation, and for a disconnected client installation

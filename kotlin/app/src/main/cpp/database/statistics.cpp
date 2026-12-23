@@ -17,18 +17,20 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
 
-#include <database/statistics.h>
-#include <filter/url.h>
-#include <filter/string.h>
-#include <filter/date.h>
+#include <map>
+#include <stddef.h>
 #include <database/sqlite.h>
+#include <database/statistics.h>
+#include <filter/date.h>
+#include <filter/string.h>
+#include <filter/url.h>
 
 
 // Database resilience: It contains statistical and non-essential data.
 // It is checked and optionally recreated at least once a day.
 
 
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
 
 
 void Database_Statistics::create ()

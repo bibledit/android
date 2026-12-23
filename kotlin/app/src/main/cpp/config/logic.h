@@ -19,8 +19,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 
 #pragma once
 
-#include <config/libraries.h>
-
+#include <config.h>
+#include <string>
 class Webserver_Request;
 
 namespace config::logic {
@@ -61,7 +61,7 @@ consteval bool have_upload()
 // Whether it runs the secure webserver.
 consteval bool run_secure_server()
 {
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
     return true;
 #else
     return false;
@@ -83,7 +83,7 @@ consteval int maximum_simultaneous_background_tasks ()
 // Whether it runs a "bare" browser, that is, one without controls etc.
 consteval bool have_bare_browser()
 {
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
     return false;
 #else
     return true;
@@ -114,25 +114,25 @@ consteval bool have_tiny_journal()
 consteval int count_defined_platforms()
 {
     int count {0};
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
     count++;
 #endif
-#ifdef HAVE_WINDOWS
+#if HAVE_WINDOWS
     count++;
 #endif
-#ifdef HAVE_ANDROID
+#if HAVE_ANDROID
     count++;
 #endif
-#ifdef HAVE_MACOS
+#if HAVE_MACOS
     count++;
 #endif
-#ifdef HAVE_LINUX
+#if HAVE_LINUX
     count++;
 #endif
-#ifdef HAVE_IOS
+#if HAVE_IOS
     count++;
 #endif
-#ifdef HAVE_TEST_CLIENT
+#if HAVE_TEST_CLIENT
     count++;
 #endif
     return count;

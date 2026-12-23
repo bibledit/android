@@ -17,26 +17,34 @@
  */
 
 
-#include <paratext/logic.h>
-#include <filter/url.h>
-#include <filter/string.h>
-#include <filter/roles.h>
-#include <filter/usfm.h>
+#include <algorithm>
+#include <config.h>
+#include <fstream>
+#if !HAVE_WINDOWS
+#include <unistd.h>
+#endif
+#include <utility>
+#include <classes/merge.h>
 #include <filter/merge.h>
+#include <filter/roles.h>
 #include <filter/shell.h>
-#ifndef HAVE_WINDOWS
+#include <filter/string.h>
+#include <filter/url.h>
+#include <filter/usfm.h>
+#include <paratext/logic.h>
+#include <tasks/enums.h>
+#if !HAVE_WINDOWS
 #include <pwd.h>
 #endif
+#include <bb/logic.h>
+#include <client/logic.h>
+#include <database/bibles.h>
 #include <database/books.h>
 #include <database/logs.h>
 #include <database/config/bible.h>
 #include <database/config/general.h>
-#include <database/bibles.h>
-#include <tasks/logic.h>
 #include <locale/translate.h>
-#include <bb/logic.h>
-#include <client/logic.h>
-
+#include <tasks/logic.h>
 #include "filter/string.hpp"
 
 
@@ -46,7 +54,7 @@ std::string Paratext_Logic::searchProjectsFolder ()
 
   // Try Linux.
   if ((homedir = getenv("HOME")) == nullptr) {
-#ifndef HAVE_WINDOWS
+#if !HAVE_WINDOWS
     homedir = getpwuid(getuid())->pw_dir;
 #endif
   }
@@ -59,7 +67,7 @@ std::string Paratext_Logic::searchProjectsFolder ()
     }
   }
   
-#ifdef HAVE_WINDOWS
+#if HAVE_WINDOWS
   // Try Windows.
   homedir = "C:\\";
   std::vector <std::string> files = filter_url_scandir (homedir);

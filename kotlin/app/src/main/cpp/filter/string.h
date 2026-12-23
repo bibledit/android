@@ -74,7 +74,7 @@ bool unicode_string_is_valid (const std::string& s);
 bool unicode_string_is_punctuation (std::string s);
 int unicode_string_convert_to_codepoint (std::string s);
 std::string unicode_string_str_replace (const std::string& search, const std::string& replace, std::string subject);
-#ifdef HAVE_ICU
+#if HAVE_ICU
 std::string icu_string_normalize (const std::string& s, const bool remove_diacritics, const bool casefold);
 #endif
 int rand (const int floor, const int ceiling);
@@ -109,7 +109,7 @@ std::string emoji_heavy_plus_sign ();
 void array_move_up_down (std::vector <std::string>& container, const size_t item, const bool up);
 void array_move_from_to (std::vector <std::string>& container, size_t from, size_t to);
 const char * english ();
-#ifdef HAVE_WINDOWS
+#if HAVE_WINDOWS
 std::wstring string2wstring (const std::string& str);
 std::string wstring2string (const std::wstring& wstr);
 #endif

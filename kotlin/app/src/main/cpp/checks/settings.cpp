@@ -17,28 +17,24 @@
  */
 
 
-#include <checks/settings.h>
-#include <assets/view.h>
-#include <assets/page.h>
-#include <filter/roles.h>
-#include <filter/url.h>
-#include <filter/string.h>
-#include <filter/md5.h>
-#include <webserver/request.h>
-#include <locale/translate.h>
-#include <database/check.h>
-#include <database/config/bible.h>
-#include <client/logic.h>
-#include <demo/logic.h>
-#include <sendreceive/logic.h>
+#include <config.h>
+#include <map>
+#include <optional>
 #include <access/bible.h>
-#include <dialog/select.h>
-#include <checks/logic.h>
 #include <assets/header.h>
-#include <menu/logic.h>
-#include <journal/logic.h>
-
+#include <assets/page.h>
+#include <assets/view.h>
+#include <checks/logic.h>
+#include <checks/settings.h>
+#include <database/config/bible.h>
 #include <database/config/user.h>
+#include <dialog/select.h>
+#include <filter/roles.h>
+#include <filter/string.h>
+#include <filter/url.h>
+#include <journal/logic.h>
+#include <locale/translate.h>
+#include <webserver/request.h>
 
 
 std::string checks_settings_url ()
@@ -49,7 +45,7 @@ std::string checks_settings_url ()
 
 bool checks_settings_acl ([[maybe_unused]] Webserver_Request& webserver_request)
 {
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
   return true;
 #else
   return roles::access_control (webserver_request, roles::manager);
@@ -195,7 +191,7 @@ std::string checks_settings (Webserver_Request& webserver_request)
   view.set_variable ("validutf8", filter::string::get_checkbox_status (database::config::bible::get_check_valid_utf8_text (bible)));
 
   
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
   view.enable_zone ("client");
 #else
   view.enable_zone ("cloud");

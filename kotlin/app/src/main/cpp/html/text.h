@@ -19,9 +19,10 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 
 #pragma once
 
-#include <config/libraries.h>
-#include <styles/logic.h>
+#include <string>
+#include <vector>
 #include <pugixml/include.h>
+namespace stylesv2 { struct Style; }
 
 
 class HtmlText

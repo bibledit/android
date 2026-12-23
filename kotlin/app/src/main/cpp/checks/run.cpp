@@ -17,38 +17,45 @@
  */
 
 
-#include <checks/run.h>
-#include <webserver/request.h>
-#include <database/logs.h>
-#include <database/check.h>
-#include <database/books.h>
-#include <database/config/bible.h>
-#include <database/config/general.h>
-#include <database/modifications.h>
-#include <database/git.h>
-#include <filter/roles.h>
-#include <filter/string.h>
-#include <filter/usfm.h>
-#include <filter/text.h>
-#include <locale/translate.h>
+#include <config.h>
+#include <iomanip>
+#include <map>
+#include <ranges>
+#include <sstream>
+#include <stddef.h>
+#include <utility>
+#include <vector>
 #include <access/bible.h>
-#include <client/logic.h>
-#include <checks/sentences.h>
-#include <checks/versification.h>
+#include <checks/french.h>
 #include <checks/headers.h>
+#include <checks/index.h>
+#include <checks/pairs.h>
+#include <checks/run.h>
+#include <checks/sentences.h>
+#include <checks/settings.h>
 #include <checks/space.h>
 #include <checks/usfm.h>
 #include <checks/verses.h>
-#include <checks/pairs.h>
-#include <checks/index.h>
-#include <checks/settings.h>
-#include <checks/french.h>
-#include <email/send.h>
-#include <sendreceive/logic.h>
+#include <checks/versification.h>
+#include <client/logic.h>
+#include <config/logic.h>
 #include <database/bibles.h>
-
-#include "database/users.h"
+#include <database/check.h>
+#include <database/git.h>
+#include <database/logs.h>
+#include <database/modifications.h>
+#include <database/config/bible.h>
 #include <database/config/user.h>
+#include <email/send.h>
+#include <filter/passage.h>
+#include <filter/roles.h>
+#include <filter/string.h>
+#include <filter/text.h>
+#include <filter/usfm.h>
+#include <locale/translate.h>
+#include <sendreceive/logic.h>
+#include <webserver/request.h>
+#include "database/users.h"
 
 
 void checks_run (std::string bible)
@@ -135,11 +142,11 @@ void checks_run (std::string bible)
         std::string old_usfm (chapterUsfm);
         const bool transposed = checks::space::transpose_note_space (chapterUsfm);
         if (transposed) {
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
           const int oldID = database::bibles::get_chapter_id (bible, book, chapter);
 #endif
           database::bibles::store_chapter(bible, book, chapter, chapterUsfm);
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
           const int newID = database::bibles::get_chapter_id (bible, book, chapter);
           const std::string username = "Bibledit";
           database::modifications::recordUserSave (username, bible, book, chapter, oldID, old_usfm, newID, chapterUsfm);

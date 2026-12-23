@@ -18,17 +18,20 @@
 
 
 #include <config.h>
-#include <changes/statistics.h>
+#include <map>
+#include <stddef.h>
+#include <utility>
+#include <vector>
 #include <assets/header.h>
-#include <assets/view.h>
 #include <assets/page.h>
+#include <assets/view.h>
+#include <changes/statistics.h>
+#include <database/statistics.h>
 #include <filter/roles.h>
 #include <filter/url.h>
-#include <filter/string.h>
-#include <webserver/request.h>
-#include <locale/translate.h>
 #include <locale/logic.h>
-#include <database/statistics.h>
+#include <locale/translate.h>
+#include <webserver/request.h>
 
 
 std::string changes_statistics_url ()
@@ -45,11 +48,11 @@ bool changes_statistics_acl (Webserver_Request& webserver_request)
 
 std::string changes_statistics ([[maybe_unused]] Webserver_Request& webserver_request)
 {
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
   return std::string();
 #endif
 
-#ifdef HAVE_CLOUD
+#if HAVE_CLOUD
 
   std::string page {};
   Assets_Header header = Assets_Header (translate("Change statistics"), webserver_request);

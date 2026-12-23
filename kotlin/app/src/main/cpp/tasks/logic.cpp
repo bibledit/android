@@ -17,6 +17,24 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
 
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <config.h>
+#include <cstdlib>
+#include <deque>
+#include <exception>
+#include <functional>
+#include <iomanip>
+#include <list>
+#include <mutex>
+#include <ratio>
+#include <signal.h>
+#include <sstream>
+#include <stdexcept>
+#include <thread>
+#include <utility>
 #include <bb/import_run.h>
 #include <bb/logic.h>
 #include <changes/logic.h>
@@ -174,12 +192,12 @@ bool tasks_logic_queued_or_running(const enums::task task, const std::vector<std
 // The parameter "task" is copied (not passed by reference) by design.
 // This is needed because the caller removes the task from the queue
 // while the task is in progress.
-static void tasks_logic_run_one(database::tasks::Task task)
-{
-#ifdef HAVE_WINDOWS
+#if HAVE_WINDOWS
 // Fix for Visual Studio 2026: fatal error C1001: Internal compiler error.
 #pragma optimize("", off)
 #endif
+static void tasks_logic_run_one(database::tasks::Task task)
+{
     const auto [parameter1, parameter2, parameter3, parameter4] = extract(task.parameters);
 
     switch (task.task)
@@ -415,42 +433,42 @@ static void tasks_logic_run_one(database::tasks::Task task)
         }
     case enums::task::produce_bibles_transferfile:
         {
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
             system_logic_produce_bibles_file(filter::string::convert_to_int(parameter1));
 #endif
             break;
         }
     case enums::task::import_bibles_transferfile:
         {
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
             system_logic_import_bibles_file(parameter1);
 #endif
             break;
         }
     case enums::task::produce_notes_transferfile:
         {
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
             system_logic_produce_notes_file(filter::string::convert_to_int(parameter1));
 #endif
             break;
         }
     case enums::task::import_notes_transferfile:
         {
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
             system_logic_import_notes_file(parameter1);
 #endif
             break;
         }
     case enums::task::produce_resources_transferfile:
         {
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
             system_logic_produce_resources_file(filter::string::convert_to_int(parameter1));
 #endif
             break;
         }
     case enums::task::import_resources_transferfile:
         {
-#ifndef HAVE_CLOUD
+#if !HAVE_CLOUD
             system_logic_import_resources_file(parameter1);
 #endif
             break;
@@ -491,7 +509,7 @@ static void tasks_logic_run_one(database::tasks::Task task)
         }
     }
 }
-#ifdef HAVE_WINDOWS
+#if HAVE_WINDOWS
 #pragma optimize("", on)
 #endif
 
